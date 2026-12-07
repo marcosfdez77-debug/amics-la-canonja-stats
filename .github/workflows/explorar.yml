@@ -7,17 +7,21 @@ permissions:
 jobs:
   explorar:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - name: Descargar página y scripts
         run: |
           mkdir -p explorar && cd explorar
+          exec > >(tee log.txt) 2>&1
+          curl -sS -m 20 -o /dev/null -w "ping %{http_code}\n" https://www.google.com || true
+          curl -sS -m 30 -o /dev/null -w "http80 %{http_code}\n" http://resultadosbalonmano.isquad.es/ || true
           B=https://resultadosbalonmano.isquad.es
-          curl -sL -A "Mozilla/5.0" "$B/maqueta/" -o maqueta.html || true
-          curl -sL -A "Mozilla/5.0" "$B/robots.txt" -o robots.txt || true
+          curl -sSL -m 40 --retry 1 -w "%{http_code} %{url_effective}\n" -A "Mozilla/5.0" "$B/maqueta/" -o maqueta.html || true
+          curl -sSL -m 40 --retry 1 -w "%{http_code} %{url_effective}\n" -A "Mozilla/5.0" "$B/robots.txt" -o robots.txt || true
           grep -oE '(src|href)="[^"]+"' maqueta.html | sed -E 's/^(src|href)="//; s/"$//' | grep -E '\.js' | head -20 > scripts.txt || true
-          i=0; while read -r s; do i=$((i+1)); case "$s" in http*) u="$s";; /*) u="$B$s";; *) u="$B/maqueta/$s";; esac; curl -sL -A "Mozilla/5.0" "$u" -o "script_$i.js"; echo "$i $u" >> scripts_urls.txt; done < scripts.txt
-          ls -la
+          i=0; while read -r s; do i=$((i+1)); case "$s" in http*) u="$s";; /*) u="$B$s";; *) u="$B/maqueta/$s";; esac; curl -sSL -m 40 --retry 1 -w "%{http_code} %{url_effective}\n" -A "Mozilla/5.0" "$u" -o "script_$i.js"; echo "$i $u" >> scripts_urls.txt; done < scripts.txt
+          ls -la; true
       - name: Guardar resultado
         run: |
           git config user.name "github-actions"; git config user.email "actions@github.com"
