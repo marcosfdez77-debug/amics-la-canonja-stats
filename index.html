@@ -126,6 +126,10 @@ th{font-size:13px;color:var(--mut);font-weight:600}
 .jor .l{text-align:right}.jor .r{font:800 20px/1 "Barlow Condensed",sans-serif;text-align:center;min-width:64px;font-variant-numeric:tabular-nums}
 .jor .me{font-weight:700;background:none}.cal button{width:100%;text-align:left;margin-top:8px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px}
 .cal .d{font:700 15px/1.2 "Barlow Condensed",sans-serif;color:var(--mut);white-space:nowrap}.cal .r{font:800 22px/1 "Barlow Condensed",sans-serif;white-space:nowrap}
+.parc{max-width:760px;margin:8px auto 0;text-align:center}
+.pchip{background:#04254f;color:#fff;font-size:14px;min-height:36px;padding:6px 12px;border-radius:999px}.pchip.mal{background:var(--red)}.pchip.bien{background:var(--ok)}
+.alerta{position:fixed;left:10px;right:10px;top:10px;z-index:50;background:var(--red);color:#fff;border-radius:14px;padding:16px;text-align:center;box-shadow:0 8px 30px #0008;display:flex;flex-direction:column;gap:4px;cursor:pointer}
+.alerta[hidden]{display:none}.alerta b{font:800 30px/1.1 "Barlow Condensed",sans-serif}
 .v{display:none}.v.on{display:block}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 @media(max-width:600px){table{font-size:13px}}
@@ -147,6 +151,7 @@ th{font-size:13px;color:var(--mut);font-weight:600}
       <div><div class="tn" id="nB">Rival</div><div class="gl" id="gB">0</div></div>
     </div>
     <div class="excl" id="excl"></div>
+    <div class="parc" id="parc"></div>
   </div>
   <div class="wrap" id="live"></div>
 </section>
@@ -158,6 +163,7 @@ th{font-size:13px;color:var(--mut);font-weight:600}
 
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="sh" id="sh"></div></div>
 <div class="toast" id="toast" role="status"></div>
+<div class="alerta" id="alerta" role="alert" hidden><b></b><span>Valorad pedir tiempo muerto. Toca para cerrar.</span></div>
 
 <nav class="tabs">
   <button data-v="partido" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>En directo</button>
@@ -173,8 +179,8 @@ th{font-size:13px;color:var(--mut);font-weight:600}
 <label>Email<input id="lmail" type="email" autocomplete="username" required></label>
 <label>Contraseña<input id="lpass" type="password" autocomplete="current-password" required></label>
 <button class="ora" id="lbtn">Entrar</button><div class="err" id="lerr" role="alert"></div></form></div>
-<script src="supabase.js?v=8"></script>
-<script src="config.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="supabase.js?v=9"></script>
+<script src="config.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

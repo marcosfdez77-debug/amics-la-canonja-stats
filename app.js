@@ -148,6 +148,46 @@ function tick(){
       if(!avisados.has(e.id)){avisados.add(e.id);toast((e.a==='rdos'?nomJ('R',e.rd):nomJ(e.j))+' ya puede volver a pista')}}
   }
   $('excl').innerHTML=ch.join('');
+  parciales(m,t);
+}
+// ---------- scoring runs and alarm ----------
+const ALD={on:true,n:4,min:5};
+const alarmaCfg=()=>({...ALD,...(S.alarma||{})});
+let alertado=null,audioCtx=null;
+function parciales(m,t){
+  const el=$('parc');if(!m){el.innerHTML='';return}
+  const gs=eventos(m.id).filter(e=>e.a==='gol'||e.a==='rgol');const cfg=alarmaCfg();
+  if(!gs.length){el.innerHTML=`<button class="pchip" data-alcfg>Parciales: aún sin goles · alarma ${cfg.on?'+'+cfg.n:'apagada'}</button>`;return}
+  // current run: goals since the last goal of the side that is not on the run, counted as "a-b"
+  let ra=0,rb=0;const last=gs[gs.length-1].a;
+  for(let i=gs.length-1;i>=0;i--){if(gs[i].a==='gol')ra++;else rb++;
+    // a run ends when the other side has scored more than once in a row backwards
+    const o=last==='gol'?rb:ra;if(o>1){if(last==='gol')rb--;else ra--;break}}
+  const desde=t-cfg.min*60;let wa=0,wb=0;for(const e of gs)if(e.t>desde&&e.t<=t+1){if(e.a==='gol')wa++;else wb++}
+  const nos=equipo().nombre.replace(/^Amics La Canonja\s*/i,'')||'Nosotros';
+  const txt=(a,b)=>`<b>${a}-${b}</b> ${a>b?'para nosotros':a<b?'para el rival':''}`;
+  el.innerHTML=`<button class="pchip ${rb-ra>=cfg.n||wb-wa>=cfg.n?'mal':ra-rb>=cfg.n||wa-wb>=cfg.n?'bien':''}" data-alcfg>Parcial actual ${txt(ra,rb)} · Últimos ${cfg.min}' ${txt(wa,wb)}</button>`;
+  const adv=Math.max(rb-ra,wb-wa);const ult=[...gs].reverse().find(e=>e.a==='rgol');
+  if(cfg.on&&adv>=cfg.n&&ult&&alertado!==ult.id&&gs[gs.length-1].a==='rgol'){alertado=ult.id;alarma(`Parcial del rival: ${rb>ra&&rb-ra>=wb-wa?ra+'-'+rb:wa+'-'+wb+' en '+cfg.min+"'"}`)}
+}
+function alarma(t){
+  const a=$('alerta');a.querySelector('b').textContent=t;a.hidden=false;clearTimeout(a._t);a._t=setTimeout(()=>{a.hidden=true},12000);
+  try{navigator.vibrate&&navigator.vibrate([500,200,500,200,500])}catch(e){}
+  try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();const c=audioCtx;
+    [0,.35,.7].forEach(d=>{const o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=880;g.gain.setValueAtTime(.25,c.currentTime+d);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+d+.3);o.connect(g).connect(c.destination);o.start(c.currentTime+d);o.stop(c.currentTime+d+.3)})}catch(e){}
+}
+$('alerta').addEventListener('click',()=>{$('alerta').hidden=true});
+$('parc').addEventListener('click',e=>{if(e.target.closest('[data-alcfg]'))pedirAlarma()});
+function pedirAlarma(){
+  const c=alarmaCfg();
+  $('sh').innerHTML=`<h2>Alarma de parciales</h2><p class="note">Avisa con un cartel, vibración y pitido cuando el rival nos hace un parcial. Se guarda en este móvil.</p>
+  <form id="fal" class="f2"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="alon" ${c.on?'checked':''} style="width:24px;min-height:24px">Alarma encendida</label>
+  <label>Avisar con parcial rival de<select id="aln">${[3,4,5,6,7].map(n=>`<option value="${n}" ${n===c.n?'selected':''}>+${n} goles</option>`).join('')}</select></label>
+  <label>Contar los últimos<select id="almin">${[3,5,8,10].map(n=>`<option value="${n}" ${n===c.min?'selected':''}>${n} minutos</option>`).join('')}</select></label>
+  <button class="ora" style="align-self:end">Guardar</button></form><button class="skip" data-prueba>Probar el aviso</button><button class="skip" data-x>Cerrar</button>`;
+  abrir();
+  $('sh').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if('x' in b.dataset)cerrar();if('prueba' in b.dataset)alarma('Prueba: parcial del rival 0-4')};
+  $('fal').onsubmit=ev=>{ev.preventDefault();S.alarma={on:$('alon').checked,n:+$('aln').value,min:+$('almin').value};guardar();cerrar();tick();toast('Alarma guardada')};
 }
 setInterval(tick,500);
 
@@ -219,15 +259,18 @@ function pedirConv(){
     if('todos' in b.dataset){m.conv=[];tocaP(m);cerrar();render();return}
     if('ok' in b.dataset){m.conv=[...c];if(m.gk&&!c.has(m.gk))m.gk=null;if(!m.gk)m.gk=porteros()[0]?.id||null;tocaP(m);cerrar();render();toast(c.size+' convocados guardados')}};
 }
+function recordarDorsal(m,d,n){if(!m.rteam||!n)return;const k='rival-'+m.rteam;const r=S.equipos[k]??={nombre:m.rival,jug:[],u:0};
+  r.jug=(r.jug||[]).filter(j=>j.n!==n&&j.d!==d);r.jug.push({n,d});r.u=Date.now();guardar('e:'+k)}
+const dorsalesRival=m=>m&&m.rteam?(S.equipos['rival-'+m.rteam]?.jug||[]):[];
 function pedirDorsal(){
   const m=cur();const pl=plantillaRival(m);const ya=new Set((m.rjug||[]).map(r=>r.n));
-  $('sh').innerHTML=`<h2>Añadir jugador rival</h2>${pl.length?`<p class="note">Toca un jugador de la plantilla oficial y pon su dorsal, o escribe uno nuevo abajo.</p><div class="mlist">${pl.filter(j=>!ya.has(j.n)).map(j=>`<button data-pn="${esc(j.n)}"><span>${esc(j.n)}</span><span class="note">${j.goles||0} goles</span></button>`).join('')}</div>`:''}
+  $('sh').innerHTML=`<h2>Añadir jugador rival</h2>${pl.length?`<p class="note">Toca un jugador de la plantilla oficial y pon su dorsal, o escribe uno nuevo abajo.</p><div class="mlist">${pl.filter(j=>!ya.has(j.n)).map(j=>{const g=dorsalesRival(m).find(x=>x.n===j.n);return `<button data-pn="${esc(j.n)}" data-pd="${esc(g?.d||'')}"><span>${g?'<b>#'+esc(g.d)+'</b> ':''}${esc(j.n)}</span><span class="note">${j.goles||0} goles</span></button>`}).join('')}</div>`:''}
   <form id="fr" class="f2" style="margin-top:12px"><label>Dorsal<input id="rd" inputmode="numeric" required autocomplete="off"></label><label>Nombre (opcional)<input id="rn" autocomplete="off"></label><button class="ora" style="align-self:end">Añadir</button></form><button class="skip" data-x>Cancelar</button>`;
   abrir();if(!pl.length)$('rd').focus();
   $('sh').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if('x' in b.dataset)cerrar();
-    if(b.dataset.pn){$('rn').value=b.dataset.pn;$('rd').focus();$('fr').scrollIntoView({block:'center'})}};
+    if(b.dataset.pn){$('rn').value=b.dataset.pn;if(b.dataset.pd){$('rd').value=b.dataset.pd;$('fr').requestSubmit();return}$('rd').focus();$('fr').scrollIntoView({block:'center'})}};
   $('fr').onsubmit=ev=>{ev.preventDefault();const d=$('rd').value.trim();if(!d)return;
-    m.rjug=(m.rjug||[]).filter(r=>r.d!==d);m.rjug.push({d,n:$('rn').value.trim()});tocaP(m);sel={j:'R',rd:d};cerrar();renderLive()};
+    const nn=$('rn').value.trim();m.rjug=(m.rjug||[]).filter(r=>r.d!==d&&(!nn||r.n!==nn));m.rjug.push({d,n:nn});tocaP(m);recordarDorsal(m,d,nn);sel={j:'R',rd:d};cerrar();renderLive()};
 }
 const courtSVG=`<svg viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="3"><path d="M0 2H400"/><rect x="170" y="-2" width="60" height="10" fill="#fff"/><path d="M40 2 Q40 120 200 120 Q360 120 360 2" stroke="#ff6a13" stroke-width="4"/><path d="M-10 2 Q-10 200 200 200 Q410 200 410 2" stroke-dasharray="10 8"/><path d="M190 165H210"/></g></svg>`;
 function pedirZona(e){
@@ -365,7 +408,7 @@ function renderEq(){
   $('eq').innerHTML=`<h2>Plantilla · ${EQ[S.eq]}</h2><label class="lbl" style="display:block">Nombre que sale en el marcador<input id="en" value="${esc(eq.nombre)}"></label>
   <h3>Jugadores (${js.length})</h3><p class="note">Marca "Portero" en los porteros: así salen en las paradas.</p>
   ${js.map(j=>`<div class="prow" data-id="${esc(j.id)}"><input aria-label="Dorsal" inputmode="numeric" data-f="dorsal" value="${esc(j.dorsal)}"><input aria-label="Nombre" data-f="nombre" value="${esc(j.nombre)}"><label><input type="checkbox" data-f="portero" ${j.portero?'checked':''}>Portero</label><button data-rm aria-label="Quitar">✕</button></div>`).join('')}
-  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 8</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
+  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 9</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
   $('salir').onclick=salir;
   $('recargar').onclick=async()=>{$('diag').textContent='Cargando…';let ok=false;
     if(!sb){$('diag').textContent='No se ha cargado la conexión (supabase.js).';return}
@@ -421,7 +464,7 @@ $('liga').addEventListener('click',async e=>{const b=e.target.closest('button');
     catch(err){$('lmsg').textContent='No se pudo: '+(err.message||err)}return}
   if(b.dataset.of){const t=torneoEq();const p=t.partidos.find(x=>String(x.id)===b.dataset.of);if(!p)return;
     const id='of'+p.id;const casa=esAmics(p.l.n);let m=S.partidos[id];
-    if(!m||m.borrado){m={id,eq:S.eq,rival:(casa?p.v:p.l).n.trim(),fecha:String(p.fecha||'').slice(0,10)||hoy(),hora:String(p.fecha||'').slice(11,16),casa,reloj:{acc:0,ini:null},parte:1,gk:null,rjug:[],conv:[],of:p.id,rteam:(casa?p.v:p.l).id,u:0};S.partidos[id]=m;m.gk=porteros()[0]?.id||null}
+    if(!m||m.borrado){m={id,eq:S.eq,rival:(casa?p.v:p.l).n.trim(),fecha:String(p.fecha||'').slice(0,10)||hoy(),hora:String(p.fecha||'').slice(11,16),casa,reloj:{acc:0,ini:null},parte:1,gk:null,rjug:[],conv:[],of:p.id,rteam:(casa?p.v:p.l).id,u:0};S.partidos[id]=m;m.gk=porteros()[0]?.id||null;m.rjug=dorsalesRival(m).map(j=>({d:j.d,n:j.n}))}
     else{m.rteam=(casa?p.v:p.l).id;m.fecha=String(p.fecha||'').slice(0,10)||m.fecha}
     S.actual[S.eq]=id;tocaP(m);ver('partido');if(!(m.conv||[]).length&&equipo().jug.length)pedirConv()}
 });
