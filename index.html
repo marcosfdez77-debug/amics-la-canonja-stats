@@ -106,8 +106,8 @@ th{font-size:13px;color:var(--mut);font-weight:600}
 .prow label{display:flex;gap:4px;align-items:center;font-size:14px;white-space:nowrap}
 .prow input[type=checkbox]{width:22px;min-height:22px}
 .note{font-size:13px;color:var(--mut)}
-.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:10}
-.tabs button{background:transparent;font-weight:600;font-size:14px;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px}
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:10}
+.tabs button{background:transparent;font-weight:600;font-size:13px;line-height:1.1;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px}
 .tabs button svg{width:22px;height:22px}
 .tabs button.on{color:var(--or)}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30;max-width:90vw;text-align:center}
@@ -117,6 +117,15 @@ th{font-size:13px;color:var(--mut);font-weight:600}
 .pl.riv.n{background:light-dark(#fff0e6,#3a2412);color:var(--ink);border:2px dashed var(--or)}
 .login{position:fixed;inset:0;background:var(--blue);color:#fff;z-index:40;display:flex;align-items:center;justify-content:center;padding:20px}.login[hidden]{display:none}
 .login form{width:min(380px,100%);display:grid;gap:12px}.login h1{font-size:40px}.login input{background:#fff;color:#0b1a2e;border:0}.login .err{color:#ffd9c2;min-height:1.5em;font-weight:600}
+.vidbox{background:#000;position:sticky;top:0;z-index:6}.vidbox[hidden]{display:none}
+.vidwrap{max-width:760px;margin:0 auto;aspect-ratio:16/9;max-height:42vh}.vidwrap>*{width:100%;height:100%;display:block;border:0}
+.vctl{max-width:760px;margin:0 auto;display:flex;flex-wrap:wrap;gap:6px;padding:6px;color:#fff;font-size:14px;align-items:center}
+.vctl button{min-height:36px;padding:4px 10px;background:#ffffff22;color:#fff;font-size:14px}.vctl .ok{background:var(--ok)}
+.me td{font-weight:700;background:light-dark(#fff0e6,#3a2412)}
+.jor{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.jor .l{text-align:right}.jor .r{font:800 20px/1 "Barlow Condensed",sans-serif;text-align:center;min-width:64px;font-variant-numeric:tabular-nums}
+.jor .me{font-weight:700;background:none}.cal button{width:100%;text-align:left;margin-top:8px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px}
+.cal .d{font:700 15px/1.2 "Barlow Condensed",sans-serif;color:var(--mut);white-space:nowrap}.cal .r{font:800 22px/1 "Barlow Condensed",sans-serif;white-space:nowrap}
 .v{display:none}.v.on{display:block}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 @media(max-width:600px){table{font-size:13px}}
@@ -129,6 +138,7 @@ th{font-size:13px;color:var(--mut);font-weight:600}
 </header>
 <div class="teams"><div class="seg" id="teamseg"><button data-eq="juvenil">Juvenil</button><button data-eq="senior">Senior</button></div></div>
 
+<div class="vidbox" id="vidbox" hidden><div class="vidwrap" id="vidwrap"></div><div class="vctl" id="vctl"></div></div>
 <section class="v on" id="v-partido">
   <div class="board">
     <div class="sc">
@@ -141,6 +151,7 @@ th{font-size:13px;color:var(--mut);font-weight:600}
   <div class="wrap" id="live"></div>
 </section>
 
+<section class="v" id="v-liga"><div class="wrap" id="liga"></div></section>
 <section class="v" id="v-resumen"><div class="wrap" id="res"></div></section>
 <section class="v" id="v-partidos"><div class="wrap" id="par"></div></section>
 <section class="v" id="v-equipo"><div class="wrap" id="eq"></div></section>
@@ -150,7 +161,8 @@ th{font-size:13px;color:var(--mut);font-weight:600}
 
 <nav class="tabs">
   <button data-v="partido" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg>En directo</button>
-  <button data-v="resumen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Resumen</button>
+  <button data-v="resumen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Informes</button>
+  <button data-v="liga"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg>Liga</button>
   <button data-v="partidos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Partidos</button>
   <button data-v="equipo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M16 4.5a3.5 3.5 0 0 1 0 7M22 20c0-3-2-5-4-5.6"/></svg>Equipo</button>
 </nav>
@@ -161,8 +173,8 @@ th{font-size:13px;color:var(--mut);font-weight:600}
 <label>Email<input id="lmail" type="email" autocomplete="username" required></label>
 <label>Contraseña<input id="lpass" type="password" autocomplete="current-password" required></label>
 <button class="ora" id="lbtn">Entrar</button><div class="err" id="lerr" role="alert"></div></form></div>
-<script src="supabase.js?v=5"></script>
-<script src="config.js?v=5"></script>
-<script src="app.js?v=5"></script>
+<script src="supabase.js?v=6"></script>
+<script src="config.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
