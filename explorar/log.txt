@@ -1,0 +1,15 @@
+ping 200
+curl: (28) Connection timed out after 30002 milliseconds
+http80 000
+curl: (28) Connection timed out after 40001 milliseconds
+curl: (28) Connection timed out after 40002 milliseconds
+000 https://resultadosbalonmano.isquad.es/maqueta/
+curl: (28) Connection timed out after 40002 milliseconds
+curl: (28) Connection timed out after 40002 milliseconds
+000 https://resultadosbalonmano.isquad.es/robots.txt
+grep: maqueta.html: No such file or directory
+total 12
+drwxr-xr-x 2 runner runner 4096 Dec  7 23:12 .
+drwxr-xr-x 6 runner runner 4096 Dec  7 23:08 ..
+-rw-r--r-- 1 runner runner  455 Dec  7 23:12 log.txt
+-rw-r--r-- 1 runner runner    0 Dec  7 23:12 scripts.txt
