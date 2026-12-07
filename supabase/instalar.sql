@@ -38,3 +38,7 @@ do $$ begin
   begin alter publication supabase_realtime add table partidos; exception when others then null; end;
   begin alter publication supabase_realtime add table eventos; exception when others then null; end;
 end $$;
+
+-- permisos para usuarios con sesión (en proyectos nuevos no siempre vienen por defecto)
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on equipos, partidos, eventos to authenticated;
