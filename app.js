@@ -29,7 +29,8 @@ const cur=()=>{const m=S.partidos[S.actual[S.eq]];return m&&!m.borrado&&m.eq===S
 const partidosEq=()=>Object.values(S.partidos).filter(p=>p.eq===S.eq&&!p.borrado);
 const jugador=id=>equipo().jug.find(j=>j.id===id)||Object.values(S.equipos).flatMap(e=>e.jug).find(j=>j.id===id);
 const nomJ=(id,rd)=>{if(id==='R')return rd?'Rival #'+rd:'Rival';const j=jugador(id);return j?'#'+j.dorsal+' '+j.nombre:'(borrado)'};
-const porteros=()=>equipo().jug.filter(j=>j.portero);
+const porteros=()=>{const m=cur();const c=m&&m.conv&&m.conv.length?new Set(m.conv):null;return equipo().jug.filter(j=>j.portero&&(!c||c.has(j.id)))};
+const corto=n=>{const w=String(n||'').trim().split(/\s+/);return w.length>=3?w[0]+' '+w[w.length-2][0]+'.':n};
 const mio=mid=>{const o=S.ev[mid]??={};return o[S.dev]??={ev:[],del:[],u:0}};
 function eventos(mid){const o=S.ev[mid]||{};const del=new Set(Object.values(o).flatMap(d=>d.del||[]));
   return Object.values(o).flatMap(d=>d.ev||[]).filter(e=>!del.has(e.id)).sort((a,b)=>a.t-b.t||(a.c||0)-(b.c||0))}
@@ -154,7 +155,9 @@ function renderLive(){
   if(!m){$('live').innerHTML=`<p class="hint">No hay ningún partido abierto del ${EQ[S.eq]}.</p><button class="ora" id="goNew">Crear partido</button>`;$('goNew').onclick=()=>ver('partidos');return}
   const gks=porteros();
   let h=`<div class="lbl">1. Toca quién hace la acción · ${esc(eq.nombre)}</div><div class="grid">`;
-  h+=eq.jug.slice().sort((x,y)=>(+x.dorsal||0)-(+y.dorsal||0)).map(j=>`<button class="pl ${j.portero?'gk':''} ${sel.j===j.id?'on':''}" data-j="${esc(j.id)}"><b>${esc(j.dorsal)}</b><small>${esc(j.nombre)}</small></button>`).join('');
+  const conv=m.conv&&m.conv.length?new Set(m.conv):null;
+  h+=eq.jug.filter(j=>!conv||conv.has(j.id)).sort((x,y)=>(+x.dorsal||0)-(+y.dorsal||0)).map(j=>`<button class="pl ${j.portero?'gk':''} ${sel.j===j.id?'on':''}" data-j="${esc(j.id)}"><b>${esc(j.dorsal)}</b><small>${esc(corto(j.nombre))}</small></button>`).join('');
+  if(eq.jug.length)h+=`<button class="pl n" data-conv><b>${conv?conv.size:'✓'}</b><small>Convocados</small></button>`;
   if(!eq.jug.length)h+=`<button class="pl" data-go="equipo"><b>+</b><small>Añadir</small></button>`;
   h+=`</div><div class="lbl">Rival · ${esc(m.rival)}</div><div class="grid">`;
   h+=(m.rjug||[]).slice().sort((x,y)=>(+x.d||0)-(+y.d||0)).map(r=>`<button class="pl riv ${sel.j==='R'&&sel.rd===r.d?'on':''}" data-r="${esc(r.d)}"><b>${esc(r.d)}</b><small>${esc(r.n||'Rival')}</small></button>`).join('');
@@ -177,6 +180,7 @@ $('live').addEventListener('click',ev=>{
   if(b.dataset.j){sel=sel.j===b.dataset.j?{j:null,rd:null}:{j:b.dataset.j,rd:null};renderLive();return}
   if('r' in b.dataset){const rd=b.dataset.r||null;sel=sel.j==='R'&&sel.rd===rd?{j:null,rd:null}:{j:'R',rd};renderLive();return}
   if('addr' in b.dataset){pedirDorsal();return}
+  if('conv' in b.dataset){pedirConv();return}
   if(b.dataset.gk){m.gk=b.dataset.gk;tocaP(m);renderLive();return}
   if(b.dataset.a){const a=b.dataset.a,def=ALL[a];
     const e={id:uid(),t:Math.floor(tiempo(m)),c:Date.now(),p:m.parte,j:sel.j,rd:sel.j==='R'?sel.rd:null,a,cz:null,gz:null,gk:def.gk?(m.gk||porteros()[0]?.id||null):null};
@@ -187,6 +191,22 @@ $('live').addEventListener('click',ev=>{
 });
 function anotar(e){const m=cur();mio(m.id).ev.push(e);tocaV(m.id);sel={j:null,rd:null};cerrar();render();
   toast(nomJ(e.j,e.rd)+' · '+ALL[e.a].t+(e.cz?' · '+CZN[e.cz]:''))}
+const MAXC=16;
+function pedirConv(){
+  const m=cur();if(!m)return;const eq=equipo();
+  let c=new Set(m.conv&&m.conv.length?m.conv:[]);
+  const pint=()=>{
+    $('sh').innerHTML=`<h2>Convocados · ${esc(m.rival)}</h2><p class="note">Marca los ${MAXC} que juegan este partido. Solo saldrán ellos en la pantalla de apuntar.</p>
+    <div class="grid">${eq.jug.slice().sort((x,y)=>(+x.dorsal||0)-(+y.dorsal||0)).map(j=>`<button class="pl ${j.portero?'gk':''} ${c.has(j.id)?'on':''}" data-cj="${esc(j.id)}" aria-pressed="${c.has(j.id)}"><b>${esc(j.dorsal)}</b><small>${esc(corto(j.nombre))}</small></button>`).join('')}</div>
+    <p style="font-weight:700;margin:12px 0 0">${c.size} de ${MAXC} convocados</p>
+    <button class="skip ora" data-ok>Guardar convocatoria</button><button class="skip" data-todos>Mostrar a toda la plantilla</button><button class="skip" data-x>Cancelar</button>`};
+  pint();abrir();
+  $('sh').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;
+    if('x' in b.dataset){cerrar();return}
+    if(b.dataset.cj){const id=b.dataset.cj;if(c.has(id))c.delete(id);else if(c.size>=MAXC){toast('Ya hay '+MAXC+' convocados. Quita uno primero.');return}else c.add(id);pint();return}
+    if('todos' in b.dataset){m.conv=[];tocaP(m);cerrar();render();return}
+    if('ok' in b.dataset){m.conv=[...c];if(m.gk&&!c.has(m.gk))m.gk=null;if(!m.gk)m.gk=porteros()[0]?.id||null;tocaP(m);cerrar();render();toast(c.size+' convocados guardados')}};
+}
 function pedirDorsal(){
   $('sh').innerHTML=`<h2>Añadir jugador rival</h2><form id="fr" class="f2"><label>Dorsal<input id="rd" inputmode="numeric" required autocomplete="off"></label><label>Nombre (opcional)<input id="rn" autocomplete="off"></label><button class="ora" style="align-self:end">Añadir</button></form><button class="skip" data-x>Cancelar</button>`;
   abrir();$('rd').focus();
@@ -308,8 +328,8 @@ function renderPar(){
   if(ps.length)h+=`<h3>Borrar un partido</h3><div class="row"><select id="bsel" style="flex:1">${ps.map(p=>`<option value="${esc(p.id)}" ${p.id===borrarId?'selected':''}>${esc(p.rival)} · ${esc(p.fecha)}</option>`).join('')}</select><button id="bdel">${borrarId?'Pulsa otra vez para confirmar':'Borrar'}</button></div>`;
   $('par').innerHTML=h;
   $('fnew').onsubmit=ev=>{ev.preventDefault();const rival=$('nr').value.trim();if(!rival)return;
-    const m={id:uid(),eq:S.eq,rival,fecha:$('nf').value||hoy(),casa:$('nc').value==='1',reloj:{acc:0,ini:null},parte:1,gk:porteros()[0]?.id||null,rjug:[],u:0};
-    S.partidos[m.id]=m;S.actual[S.eq]=m.id;tocaP(m);ver('partido');toast('Partido creado. Toca el reloj para empezar.')};
+    const m={id:uid(),eq:S.eq,rival,fecha:$('nf').value||hoy(),casa:$('nc').value==='1',reloj:{acc:0,ini:null},parte:1,gk:porteros()[0]?.id||null,rjug:[],conv:[],u:0};
+    S.partidos[m.id]=m;S.actual[S.eq]=m.id;tocaP(m);ver('partido');if(equipo().jug.length)pedirConv();else toast('Partido creado. Toca el reloj para empezar.')};
 }
 $('par').addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b)return;

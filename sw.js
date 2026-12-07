@@ -1,5 +1,5 @@
 // Guarda la app en el móvil para que abra sin cobertura.
-const V = 'amics-v1';
+const V = 'amics-v2';
 const FILES = ['./', 'index.html', 'app.js', 'config.js', 'supabase.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
