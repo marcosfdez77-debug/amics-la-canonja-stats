@@ -31,6 +31,26 @@
       aviso('Leyendo plantillas… ' + (++n) + '/' + equipos.size);
       try { filas.push({ id: 'plantilla:' + team, data: await P({ tipo: 'plantilla', team, id, t: T, temp: TEMP }) }) } catch (e) { }
     }
+    // dorsales de todos los equipos, sacados de las actas (PDF) de los partidos ya jugados
+    try {
+      const pdfjs = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.min.mjs');
+      pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.worker.min.mjs';
+      const jugados = filas.filter(f => f.id.startsWith('torneo:')).flatMap(f => f.data.partidos || [])
+        .filter(p => p.gl != null && p.acta).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+      const dors = {}; let hechos = 0, fallos = 0;
+      const uno = async p => {
+        try {
+          const lados = await leerActa(pdfjs, p.acta);
+          for (const [lado, eqp] of [[0, p.l], [1, p.v]]) {
+            const d = dors[eqp.id] ??= { nombre: String(eqp.n).trim(), jug: {} };
+            for (const j of lados[lado]) d.jug[j.n] = { n: j.n, d: j.d, f: p.fecha };
+          }
+        } catch (e) { fallos++ }
+        aviso('Leyendo actas… ' + (++hechos) + '/' + jugados.length);
+      };
+      for (let i = 0; i < jugados.length; i += 4) await Promise.all(jugados.slice(i, i + 4).map(uno));
+      for (const [id, d] of Object.entries(dors)) filas.push({ id: 'dorsales:' + id, data: { nombre: d.nombre, jug: Object.values(d.jug) } });
+    } catch (e) { console.warn('actas', e) }
     aviso('Enviando a la app…');
     const enviar = () => W.postMessage({ tipo: 'amics-import', filas }, APP);
     window.addEventListener('message', ev => {
@@ -41,3 +61,32 @@
     enviar();
   } catch (e) { aviso('No se pudo leer la federación: ' + (e.message || e)) }
 })();
+
+// Lee un acta en PDF y devuelve [local, visitante] con {d: dorsal, n: nombre}
+async function leerActa(pdfjs, url) {
+  const buf = await (await fetch(url)).arrayBuffer();
+  const doc = await pdfjs.getDocument({ data: buf }).promise;
+  const page = await doc.getPage(1);
+  const mitad = page.getViewport({ scale: 1 }).width / 2;
+  const items = (await page.getTextContent()).items.filter(i => i.str && i.str.trim())
+    .map(i => ({ x: i.transform[4], y: i.transform[5], s: i.str.trim() }));
+  const yIni = Math.max(...items.filter(i => /^Jugadores/i.test(i.s)).map(i => i.y));
+  const fin = items.filter(i => /^Staff/i.test(i.s) && i.y < yIni).map(i => i.y);
+  const yFin = fin.length ? Math.max(...fin) : -1;
+  const filas = {};
+  for (const i of items) if (i.y < yIni && i.y > yFin) (filas[Math.round(i.y)] ??= []).push(i);
+  const lados = [[], []];
+  for (const fila of Object.values(filas)) {
+    for (const [k, parte] of [[0, fila.filter(i => i.x < mitad)], [1, fila.filter(i => i.x >= mitad)]]) {
+      parte.sort((a, b) => a.x - b.x);
+      let d = null, n = null;
+      const m0 = parte[0] && parte[0].s.match(/^(\d{1,3})\s*\*?\s*(.*)$/);
+      if (!m0) continue;
+      d = m0[1];
+      if (m0[2] && /[A-ZÁÉÍÓÚÑÇ]{2}/i.test(m0[2])) n = m0[2];
+      else { const sig = parte.slice(1).find(i => i.s !== '*' && /[A-Za-zÁÉÍÓÚÑÇáéíóúñç]{2}/.test(i.s)); n = sig && sig.s }
+      if (d && n) lados[k].push({ d, n: n.replace(/\s+/g, ' ').trim() });
+    }
+  }
+  return lados;
+}

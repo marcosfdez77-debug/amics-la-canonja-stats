@@ -4,7 +4,7 @@
 <style>body{margin:0;background:#0a4fa3;color:#fff;font:16px/1.5 system-ui,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center;padding:20px;box-sizing:border-box}
 img{width:80px}h1{font-size:24px;margin:10px 0}p{margin:6px 0}#ok{font-weight:700;font-size:18px}</style></head>
 <body><div><img src="escudo.png" alt=""><h1>Importar de la federación</h1><p id="ok">Esperando datos…</p><p id="det"></p></div>
-<script src="supabase.js?v=8"></script><script src="config.js?v=8"></script>
+<script src="supabase.js?v=12"></script><script src="config.js?v=12"></script>
 <script>
 {
 const FED = /^https:\/\/([a-z0-9-]+\.)*isquad\.es$/;
@@ -17,7 +17,7 @@ window.addEventListener('message', async ev => {
   hecho = true;
   if (!sesion) { fin('Primero entra en la app con tu usuario (en esta misma ventana del navegador) y vuelve a pulsar el marcador.'); hecho = false; return }
   const unicas = new Map(); for (const f of (ev.data.filas || [])) if (f && f.id) unicas.set(f.id, f);
-  const filas = [...unicas.values()].filter(f => f && typeof f.id === 'string' && /^(torneo|clasif|plantilla):\d+$/.test(f.id) && f.data && typeof f.data === 'object');
+  const filas = [...unicas.values()].filter(f => f && typeof f.id === 'string' && /^(torneo|clasif|plantilla|dorsales):\d+$/.test(f.id) && f.data && typeof f.data === 'object');
   const u = Date.now();
   $('ok').textContent = 'Guardando ' + filas.length + ' bloques…';
   try {
@@ -25,8 +25,8 @@ window.addEventListener('message', async ev => {
       const { error } = await sb.from('oficial').upsert(filas.slice(i, i + 20).map(f => ({ id: f.id, data: f.data, u })));
       if (error) throw error;
     }
-    const nt = filas.filter(f => f.id.startsWith('torneo:')).length, np = filas.filter(f => f.id.startsWith('plantilla:')).length;
-    fin('Importado: ' + nt + ' competiciones y ' + np + ' plantillas. Ya puedes cerrar esta ventana.');
+    const nt = filas.filter(f => f.id.startsWith('torneo:')).length, np = filas.filter(f => f.id.startsWith('plantilla:')).length, nd = filas.filter(f => f.id.startsWith('dorsales:')).length;
+    fin('Importado: ' + nt + ' competiciones, ' + np + ' plantillas y dorsales de ' + nd + ' equipos. Ya puedes cerrar esta ventana.');
     setTimeout(() => window.close(), 5000);
   } catch (e) { hecho = false; fin('Error al guardar: ' + (e.message || e)) }
 });
