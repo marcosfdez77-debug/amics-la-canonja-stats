@@ -149,7 +149,22 @@ function tick(){
   }
   $('excl').innerHTML=ch.join('');
   parciales(m,t);
+  porteria(m);
 }
+function porteria(m){
+  const el=$('gkp');if(!m){el.innerHTML='';return}
+  const evs=eventos(m.id);let p=0,g=0;const por={};let rp=0,rt=0;
+  for(const e of evs){if(e.a==='rpar'||e.a==='rgol'){const k=e.gk||'?';const o=por[k]??={p:0,t:0};o.t++;if(e.a==='rpar'){o.p++;p++}else g++}
+    if(e.a==='par'||e.a==='gol'){rt++;if(e.a==='par')rp++}}
+  const act=m.gk&&por[m.gk]?por[m.gk]:null;const j=m.gk?jugador(m.gk):null;
+  el.innerHTML=`<span class="gkc"><small>Nuestro portero</small><b>${pct(p,p+g)}</b><small>${p} paradas de ${p+g}</small></span>`+
+    (j?`<span class="gkc"><small>En pista: #${esc(j.dorsal)} ${esc(corto(j.nombre))}</small><b>${act?pct(act.p,act.t):'–'}</b><small>${act?act.p+' de '+act.t:'sin tiros'}</small></span>`:'')+
+    `<span class="gkc"><small>Portero rival</small><b>${pct(rp,rt)}</b><small>${rp} paradas de ${rt}</small></span>`;
+  const [a,b]=marcador(evs);const L=!m.casa;
+  $('mini').innerHTML=`<span><b>${L?b:a}-${L?a:b}</b> ${esc(mmss(tiempo(m)))}</span><span>Portero <b>${pct(p,p+g)}</b> (${p}/${p+g})</span><span>Rival <b>${pct(rp,rt)}</b></span>`;
+}
+const boardEl=document.querySelector('.board');
+try{new IntersectionObserver(([en])=>{$('mini').hidden=en.isIntersecting||vista!=='partido'||!cur()}).observe(boardEl)}catch(e){}
 // ---------- scoring runs and alarm ----------
 const ALD={on:true,n:4,min:5};
 const alarmaCfg=()=>({...ALD,...(S.alarma||{})});
@@ -349,7 +364,7 @@ function renderRes(){
   ${mapaG(T.gkz,'Nuestro portero (paradas / tiros)',c=>`<button tabindex="-1" style="background:rgba(${c.t&&c.p/c.t<.3?'215,38,61':'10,79,163'},${c.t?.15+.5*(c.t-c.p)/c.t:0})"><b>${c.p}/${c.t}</b>${c.t?pct(c.p,c.t):''}</button>`)}</div>`;
   if(ambito==='uno'){let a=0,b=0;
     h+=`<h3>Cronología</h3><ul class="log">`+evs.map(e=>{if(e.a==='gol')a++;if(e.a==='rgol')b++;return `<li><span class="m">${mmss(e.t)}</span><span class="tx">${esc(nomJ(e.j,e.rd))} · ${esc(ALL[e.a]?.t||'')}${e.cz?' · '+esc(CZN[e.cz]):''}</span><span class="s">${a}-${b}</span>${e.vt!=null&&m.video?`<button data-vt="${e.vt}" aria-label="Ver en el vídeo">▶</button>`:''}</li>`}).join('')+'</ul>';}
-  h+=`<h3>Compartir</h3><div class="row"><button class="pri" id="csv">Descargar Excel (CSV)</button><button id="cp">Copiar resumen</button><a class="chip" style="background:#25d366;color:#fff;padding:12px 16px;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(texto(lista,pj,T))}" target="_blank" rel="noopener">Enviar por WhatsApp</a></div>`;
+  h+=`<h3>Compartir</h3><div class="row"><button class="pri" id="csvst">Excel de estadísticas</button><button id="csv">Excel jugada a jugada</button><button id="cp">Copiar resumen</button><a class="chip" style="background:#25d366;color:#fff;padding:12px 16px;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(texto(lista,pj,T))}" target="_blank" rel="noopener">Enviar por WhatsApp</a></div>`;
   $('res').innerHTML=h;
 }
 function texto(lista,pj,T){
@@ -357,6 +372,27 @@ function texto(lista,pj,T){
   t+=`Tiro ${pct(T.g,T.t)} (${T.g}/${T.t}) · Rival ${pct(T.rg,T.rt)}\n`;
   const sv=Object.values(T.gk).reduce((a,g)=>({p:a.p+g.p,t:a.t+g.t}),{p:0,t:0});t+=`Portería: ${sv.p} paradas de ${sv.t} (${pct(sv.p,sv.t)})\nGoleadores:\n`;
   return t+Object.entries(pj).filter(([,s])=>s.t).sort((a,b)=>b[1].g-a[1].g).map(([id,s])=>`${nomJ(id)}: ${s.g}/${s.t}`).join('\n');
+}
+function csvStats(lista){
+  const q=v=>typeof v==='number'?String(v).replace('.',','):'"'+String(v??'').replace(/"/g,'""')+'"';
+  const P=(a,b)=>b?Math.round(a*1000/b)/10:'';
+  const evs=lista.flatMap(p=>eventos(p.id));const {pj,rv,T}=stats(evs);const m=resM();
+  const R=[];const fila=a=>R.push(a.map(q).join(';'));
+  fila([ambito==='uno'&&m?equipo().nombre+' '+T.g+'-'+T.rg+' '+m.rival+' ('+m.fecha+')':equipo().nombre+' · temporada ('+lista.length+' partidos)']);
+  fila([]);
+  fila(['JUGADORES']);
+  fila(['Dorsal','Nombre','Goles','Tiros','% acierto','Goles 7m','Tiros 7m','Tiros parados','Fuera/poste','Asistencias','Robos','Pérdidas','Amarillas','2 minutos','Rojas']);
+  const pf={};for(const e of evs){if(e.j==='R')continue;const o=pf[e.j]??={par:0,fue:0};if(e.a==='par')o.par++;if(e.a==='fue')o.fue++}
+  const js=Object.keys(pj).map(id=>({id,j:jugador(id),s:pj[id]})).sort((a,b)=>(+(a.j?.dorsal)||999)-(+(b.j?.dorsal)||999));
+  for(const {id,j,s} of js)fila([j?+j.dorsal||j.dorsal:'',j?j.nombre:'(borrado)',s.g,s.t,P(s.g,s.t),s.g7,s.t7,pf[id]?.par||0,pf[id]?.fue||0,s.asi,s.rob,s.per,s.ama,s.dos,s.roj]);
+  fila(['','TOTAL',T.g,T.t,P(T.g,T.t),'','','','','',T.rob,T.per]);
+  fila([]);fila(['PORTEROS']);fila(['Dorsal','Nombre','Paradas','Tiros recibidos','% paradas','Paradas 7m','7m recibidos']);
+  for(const [id,g] of Object.entries(T.gk)){const j=jugador(id);fila([j?+j.dorsal||j.dorsal:'',j?j.nombre:'Sin indicar',g.p,g.t,P(g.p,g.t),g.p7,g.t7])}
+  fila([]);fila(['RIVAL']);fila(['Dorsal','Nombre','Goles','Tiros','% acierto','Goles 7m','Tiros 7m','Pérdidas','Amarillas','2 minutos','Rojas']);
+  for(const [d,r] of Object.entries(rv).sort((a,b)=>(+a[0]||999)-(+b[0]||999))){const n=ambito==='uno'&&m?(m.rjug||[]).find(x=>x.d===d)?.n:'';fila([d==='?'?'Sin dorsal':+d||d,n||'',r.g,r.t,P(r.g,r.t),r.g7,r.t7,r.per,r.ama,r.dos,r.roj])}
+  fila([]);fila(['ZONAS DE TIRO','Nuestros goles','Nuestros tiros','% nuestro','Goles rival','Tiros rival','% rival']);
+  for(const [k,t] of CZ){const a=T.cz[k]||{g:0,t:0},b=T.rcz[k]||{g:0,t:0};fila([t,a.g,a.t,P(a.g,a.t),b.g,b.t,P(b.g,b.t)])}
+  return '﻿'+R.join('\n');
 }
 function csv(lista){
   const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';
@@ -369,7 +405,7 @@ $('res').addEventListener('click',async ev=>{
   const b=ev.target.closest('button');if(!b)return;
   if(b.dataset.vt){vidIr(+b.dataset.vt-5);return}
   const m=resM();const lista=listaRes();
-  if(b.id==='csv'){const data=csv(lista);const name=(ambito==='uno'&&m?EQ[S.eq]+'_'+m.rival.replace(/[^\wÀ-ÿ]+/g,'_')+'_'+m.fecha:'temporada_'+EQ[S.eq])+'.csv';
+  if(b.id==='csv'||b.id==='csvst'){const data=b.id==='csv'?csv(lista):csvStats(lista);const name=(ambito==='uno'&&m?EQ[S.eq]+'_'+m.rival.replace(/[^\wÀ-ÿ]+/g,'_')+'_'+m.fecha:'temporada_'+EQ[S.eq])+(b.id==='csv'?'_jugadas':'_estadisticas')+'.csv';
     try{const url=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)}
     catch(e){try{await navigator.clipboard.writeText(data);toast('No se pudo descargar: copiado al portapapeles')}catch(_){toast('No se pudo descargar en este navegador')}}}
   if(b.id==='cp'){const {pj,T}=stats(lista.flatMap(p=>eventos(p.id)));try{await navigator.clipboard.writeText(texto(lista,pj,T));toast('Resumen copiado')}catch(e){toast('No se pudo copiar')}}
@@ -408,7 +444,7 @@ function renderEq(){
   $('eq').innerHTML=`<h2>Plantilla · ${EQ[S.eq]}</h2><label class="lbl" style="display:block">Nombre que sale en el marcador<input id="en" value="${esc(eq.nombre)}"></label>
   <h3>Jugadores (${js.length})</h3><p class="note">Marca "Portero" en los porteros: así salen en las paradas.</p>
   ${js.map(j=>`<div class="prow" data-id="${esc(j.id)}"><input aria-label="Dorsal" inputmode="numeric" data-f="dorsal" value="${esc(j.dorsal)}"><input aria-label="Nombre" data-f="nombre" value="${esc(j.nombre)}"><label><input type="checkbox" data-f="portero" ${j.portero?'checked':''}>Portero</label><button data-rm aria-label="Quitar">✕</button></div>`).join('')}
-  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 9</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
+  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 11</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
   $('salir').onclick=salir;
   $('recargar').onclick=async()=>{$('diag').textContent='Cargando…';let ok=false;
     if(!sb){$('diag').textContent='No se ha cargado la conexión (supabase.js).';return}
@@ -517,7 +553,7 @@ function tiempoVideo(m){if(!m||!m.video||vista!=='partido'||!V.key||!V.key.start
 
 // ---------- nav ----------
 let vista='partido';
-function ver(v){vista=v;document.querySelectorAll('.v').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+function ver(v){vista=v;$('mini').hidden=true;document.querySelectorAll('.v').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));render();scrollTo(0,0)}
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>ver(b.dataset.v));
 $('teamseg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.eq=b.dataset.eq;sel={j:null,rd:null};guardar();render()});
