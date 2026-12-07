@@ -365,7 +365,7 @@ function renderEq(){
   $('eq').innerHTML=`<h2>Plantilla · ${EQ[S.eq]}</h2><label class="lbl" style="display:block">Nombre que sale en el marcador<input id="en" value="${esc(eq.nombre)}"></label>
   <h3>Jugadores (${js.length})</h3><p class="note">Marca "Portero" en los porteros: así salen en las paradas.</p>
   ${js.map(j=>`<div class="prow" data-id="${esc(j.id)}"><input aria-label="Dorsal" inputmode="numeric" data-f="dorsal" value="${esc(j.dorsal)}"><input aria-label="Nombre" data-f="nombre" value="${esc(j.nombre)}"><label><input type="checkbox" data-f="portero" ${j.portero?'checked':''}>Portero</label><button data-rm aria-label="Quitar">✕</button></div>`).join('')}
-  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 7</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
+  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 8</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
   $('salir').onclick=salir;
   $('recargar').onclick=async()=>{$('diag').textContent='Cargando…';let ok=false;
     if(!sb){$('diag').textContent='No se ha cargado la conexión (supabase.js).';return}
@@ -390,11 +390,13 @@ function clasifEq(t){return t?(S.of||{})['clasif:'+t.id]:null}
 function nombresEq(t){const n={};for(const p of t?.partidos||[]){n[p.l.id]=p.l.n.trim();n[p.v.id]=p.v.n.trim()}return n}
 function plantillaRival(m){if(!m||!m.rteam)return [];const p=(S.of||{})['plantilla:'+m.rteam];return (p?.jugadores||[]).filter(j=>!j.baja).map(j=>({n:j.n,goles:j.goles}))}
 const fechaTxt=f=>{if(!f)return '';const [d,h]=String(f).split(' ');const [y,mo,da]=d.split('-');const dias=['dom','lun','mar','mié','jue','vie','sáb'];const dt=new Date(+y,+mo-1,+da);return dias[dt.getDay()]+' '+da+'/'+mo+(h&&h!=='00:00:00'?' '+h.slice(0,5):'')};
+const BOOKMARK="javascript:(()=>{window.amicsW=window.open('https://marcosfdez77-debug.github.io/amics-la-canonja-stats/importar.html','amicsimp','width=440,height=560');const s=document.createElement('script');s.src='https://marcosfdez77-debug.github.io/amics-la-canonja-stats/importador.js?'+Date.now();document.body.appendChild(s)})()";
+const importadorHTML=()=>`<h3>Traer datos de la federación</h3><p class="note">Se hace desde el ordenador, con Chrome. La primera vez: muestra la barra de marcadores (Ctrl+Mayús+B) y arrastra este botón hasta ella.</p><p><a class="chip" style="display:inline-block;background:var(--or);color:#fff;padding:12px 16px;text-decoration:none" href="${esc(BOOKMARK)}" onclick="return false">Importar Amics</a></p><p class="note">Cada vez que quieras actualizar: abre <a href="https://resultadosbalonmano.isquad.es/maqueta/" target="_blank" rel="noopener">la web de resultados</a> y pulsa el marcador "Importar Amics". Se abre una ventanita que guarda todo. Tienes que haber entrado antes en esta app en ese mismo Chrome.</p>`;
 let ligaTab='clasif',ligaJ=null;
 function renderLiga(){
   const t=torneoEq();
   let h=`<h2>Liga · ${EQ[S.eq]}</h2>`;
-  if(!t){$('liga').innerHTML=h+`<p class="hint">Todavía no hay datos de la federación. Si ya has ejecutado federacion.sql en Supabase, pulsa el botón.</p><button class="pri" id="lsync">Actualizar desde la federación</button><p class="note" id="lmsg"></p>`;return}
+  if(!t){$('liga').innerHTML=h+`<p class="hint">Todavía no hay datos de la federación.</p>`+importadorHTML()+`<button id="lsync2">Ya lo he importado: recargar</button>`;return}
   const p0=t.partidos.find(p=>p.competicion);
   h+=`<p class="note">${esc(p0?.competicion||'')} · ${esc(p0?.grupo||'')} · actualizado ${new Date(t.u).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})}</p>
   <div class="seg"><button data-lt="clasif" class="${ligaTab==='clasif'?'on':''}">Clasificación</button><button data-lt="cal" class="${ligaTab==='cal'?'on':''}">Nuestros partidos</button><button data-lt="res" class="${ligaTab==='res'?'on':''}">Jornadas</button></div>`;
@@ -407,12 +409,13 @@ function renderLiga(){
   if(ligaTab==='res'){const js=[...new Set(t.partidos.map(p=>p.j))].sort((a,b)=>a-b);const j=ligaJ??Math.max(1,(t.actual||1));
     h+=`<label class="lbl" style="display:block;margin-top:10px">Jornada<select id="ljor">${js.map(x=>`<option value="${x}" ${x===j?'selected':''}>Jornada ${x}</option>`).join('')}</select></label>`+
       t.partidos.filter(p=>p.j===j).map(p=>`<div class="jor"><span class="l ${esAmics(p.l.n)?'me':''}">${esc(p.l.n.trim())}</span><span class="r">${p.gl!=null?p.gl+' - '+p.gv:'<span class="note">'+esc(fechaTxt(p.fecha))+'</span>'}</span><span class="${esAmics(p.v.n)?'me':''}">${esc(p.v.n.trim())}</span></div>`).join('');}
-  h+=`<h3>Datos de la federación</h3><p class="note">Se actualizan solos cada día. Si quieres verlos ya:</p><button id="lsync">Actualizar ahora</button><p class="note" id="lmsg"></p>`;
+  h+=importadorHTML()+`<button id="lsync2">Recargar datos</button>`;
   $('liga').innerHTML=h;
 }
 $('liga').addEventListener('change',e=>{if(e.target.id==='ljor'){ligaJ=+e.target.value;renderLiga()}});
 $('liga').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.lt){ligaTab=b.dataset.lt;renderLiga();return}
+  if(b.id==='lsync2'){await descargar();renderLiga();toast('Datos recargados');return}
   if(b.id==='lsync'){if(!sb||!sesion){toast('Necesitas conexión');return}$('lmsg').textContent='Leyendo la web de la federación… (puede tardar un minuto)';
     try{const {data,error}=await sb.rpc('sync_isquad');if(error)throw error;await descargar();renderLiga();toast(String(data||'Actualizado'))}
     catch(err){$('lmsg').textContent='No se pudo: '+(err.message||err)}return}
