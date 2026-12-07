@@ -345,7 +345,7 @@ function renderEq(){
   $('eq').innerHTML=`<h2>Plantilla · ${EQ[S.eq]}</h2><label class="lbl" style="display:block">Nombre que sale en el marcador<input id="en" value="${esc(eq.nombre)}"></label>
   <h3>Jugadores (${js.length})</h3><p class="note">Marca "Portero" en los porteros: así salen en las paradas.</p>
   ${js.map(j=>`<div class="prow" data-id="${esc(j.id)}"><input aria-label="Dorsal" inputmode="numeric" data-f="dorsal" value="${esc(j.dorsal)}"><input aria-label="Nombre" data-f="nombre" value="${esc(j.nombre)}"><label><input type="checkbox" data-f="portero" ${j.portero?'checked':''}>Portero</label><button data-rm aria-label="Quitar">✕</button></div>`).join('')}
-  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button>`;
+  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 3 (con convocatoria)</p>`;
   $('salir').onclick=salir;
   $('en').onchange=e=>{eq.nombre=e.target.value.trim()||'Amics La Canonja '+EQ[S.eq];tocaE();renderLive()};
   $('fadd').onsubmit=e=>{e.preventDefault();eq.jug.push({id:uid(),dorsal:$('ad').value.trim(),nombre:$('an').value.trim(),portero:$('ag').checked});tocaE();renderEq();$('ad').focus()};
@@ -367,5 +367,6 @@ function render(){escucharEv();renderLive();tick();if(vista==='resumen')renderRe
 let tt;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2200)}
 render();
 entrar();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator){let rec=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rec)return;rec=true;location.reload()});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}
 }
