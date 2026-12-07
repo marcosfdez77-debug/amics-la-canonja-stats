@@ -33,7 +33,9 @@ create or replace function public.isquad(params text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
 declare r extensions.http_response;
 begin
-  perform extensions.http_set_curlopt('CURLOPT_TIMEOUT_MS', '25000');
+  perform extensions.http_set_curlopt('CURLOPT_CONNECTTIMEOUT_MS', '20000');
+  perform extensions.http_set_curlopt('CURLOPT_TIMEOUT_MS', '30000');
+  perform extensions.http_set_curlopt('CURLOPT_USERAGENT', 'Mozilla/5.0 (AmicsLaCanonja estadisticas)');
   select * into r from extensions.http_post(
     'https://resultadosbalonmano.isquad.es/maqueta/json/beta.php',
     params, 'application/x-www-form-urlencoded');
@@ -87,5 +89,13 @@ end $$;
 select cron.schedule('federacion-diaria', '0 6 * * *', 'select public.sync_isquad()');
 select cron.schedule('federacion-finde', '0 22 * * 6,0', 'select public.sync_isquad()');
 
--- primera lectura ahora mismo (tarda unos segundos)
-select public.sync_isquad();
+-- primera lectura ahora mismo (tarda hasta un minuto). Si falla, el resto queda instalado igual.
+do $$
+declare r text;
+begin
+  r := public.sync_isquad();
+  raise notice '%', r;
+exception when others then
+  raise notice 'No se pudo leer la federación: %', sqlerrm;
+end $$;
+select id, u from oficial order by id;
