@@ -65,7 +65,8 @@ async function subir(){
   else if(!dirty.size)estado('Guardado y compartido');
 }
 function mezclar(tabla,row){
-  if(tabla==='equipos'){if((S.equipos[row.id]?.u||0)<row.u){S.equipos[row.id]=row.data;return true}}
+  if(tabla==='equipos'){const l=S.equipos[row.id];const vacioL=!l||!(l.jug||[]).length,llenoS=(row.data?.jug||[]).length>0;
+    if((l?.u||0)<row.u||(vacioL&&llenoS)){S.equipos[row.id]={...row.data,u:Math.max(row.u,l?.u||0)};return true}}
   else if(tabla==='partidos'){if((S.partidos[row.id]?.u||0)<row.u){S.partidos[row.id]=row.data;return true}}
   else if(tabla==='eventos'){const o=S.ev[row.partido]??={};
     if(row.dispositivo===S.dev&&(o[row.dispositivo]?.u||0)>=row.u)return false;
@@ -87,8 +88,15 @@ async function descargar(){
     for(const mid in S.ev)if(S.ev[mid][S.dev]?.u)dirty.add('v:'+mid);
     if(c){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}render()}
     subir();
-  }catch(e){estado('Sin conexión: guardado en el móvil');setTimeout(descargar,15000)}
+    return true;
+  }catch(e){
+    const msg=String(e&&(e.message||e.code)||e);ultimoError=msg;
+    if(/does not exist|relation|schema cache/i.test(msg))estado('Falta instalar la base de datos (instalar.sql)');
+    else if(/JWT|auth|permission|policy/i.test(msg))estado('Error de permisos: vuelve a entrar');
+    else estado(navigator.onLine?'Error: '+msg.slice(0,60):'Sin conexión: guardado en el móvil');
+    setTimeout(descargar,15000);return false}
 }
+let ultimoError='';
 let canal=null;
 function escuchar(){
   if(!sb||canal)return;
@@ -345,8 +353,10 @@ function renderEq(){
   $('eq').innerHTML=`<h2>Plantilla · ${EQ[S.eq]}</h2><label class="lbl" style="display:block">Nombre que sale en el marcador<input id="en" value="${esc(eq.nombre)}"></label>
   <h3>Jugadores (${js.length})</h3><p class="note">Marca "Portero" en los porteros: así salen en las paradas.</p>
   ${js.map(j=>`<div class="prow" data-id="${esc(j.id)}"><input aria-label="Dorsal" inputmode="numeric" data-f="dorsal" value="${esc(j.dorsal)}"><input aria-label="Nombre" data-f="nombre" value="${esc(j.nombre)}"><label><input type="checkbox" data-f="portero" ${j.portero?'checked':''}>Portero</label><button data-rm aria-label="Quitar">✕</button></div>`).join('')}
-  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 3 (con convocatoria)</p>`;
+  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 4</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
   $('salir').onclick=salir;
+  $('recargar').onclick=async()=>{$('diag').textContent='Cargando…';const ok=await descargar();render();
+    $('diag').textContent=ok?'Datos actualizados. Senior: '+(S.equipos.senior?.jug||[]).length+' jugadores, Juvenil: '+(S.equipos.juvenil?.jug||[]).length+' jugadores.':'No se pudo cargar: '+ultimoError};
   $('en').onchange=e=>{eq.nombre=e.target.value.trim()||'Amics La Canonja '+EQ[S.eq];tocaE();renderLive()};
   $('fadd').onsubmit=e=>{e.preventDefault();eq.jug.push({id:uid(),dorsal:$('ad').value.trim(),nombre:$('an').value.trim(),portero:$('ag').checked});tocaE();renderEq();$('ad').focus()};
 }
