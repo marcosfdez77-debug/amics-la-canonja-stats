@@ -1,6 +1,6 @@
 // Guarda la app en el móvil para que abra sin cobertura.
-const V = 'amics-v6';
-const FILES = ['./', 'index.html', 'app.js', 'config.js', 'supabase.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+const V = 'amics-v7';
+const FILES = ['./', 'index.html', 'app.js', 'config.js', 'supabase.js', 'manifest.webmanifest', 'escudo.png', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
