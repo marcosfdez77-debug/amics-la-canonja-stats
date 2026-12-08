@@ -11,6 +11,17 @@
   document.body.appendChild(caja);
   if (!/isquad\.es$/.test(location.hostname)) { aviso('Abre primero la web de resultados de la federación y pulsa otra vez el marcador.'); return }
   if (!W) { aviso('Chrome ha bloqueado la ventana. Permite las ventanas emergentes de esta web y pulsa otra vez.'); return }
+  const espera = ms => new Promise(r => setTimeout(r, ms));
+  // la app nos dice qué actas ya están leídas, para no volver a descargarlas
+  let listoApp = false;
+  const estado = new Promise(res => {
+    window.addEventListener('message', ev => {
+      if (ev.origin !== APP) return;
+      if (ev.data === 'amics-listo') listoApp = true;
+      if (ev.data && ev.data.tipo === 'amics-estado') res(ev.data);
+    });
+    setTimeout(() => res(null), 20000);
+  });
   const P = async p => {
     const r = await fetch('/maqueta/json/beta.php', { method: 'POST', body: new URLSearchParams(p) });
     return r.json();
@@ -30,17 +41,28 @@
       const [team, id] = k.split('|');
       aviso('Leyendo plantillas… ' + (++n) + '/' + equipos.size);
       try { filas.push({ id: 'plantilla:' + team, data: await P({ tipo: 'plantilla', team, id, t: T, temp: TEMP }) }) } catch (e) { }
+      await espera(400);
     }
     // dorsales de todos los equipos, sacados de las actas (PDF) de los partidos ya jugados
+    aviso('Preguntando a la app qué actas ya tiene…');
+    const est = await estado;
+    if (!est) { aviso('La ventana de la app no responde. Entra en la app en este navegador y pulsa otra vez el marcador.'); return }
+    const leidas = new Set((est.leidas || []).map(String));
+    // primera vez con este sistema: las actas hasta la fecha de los dorsales ya guardados cuentan como leídas
+    if (!leidas.size && est.ultima) for (const f of filas) if (f.id.startsWith('torneo:')) for (const p of f.data.partidos || []) if (p.gl != null && p.acta && String(p.fecha) <= est.ultima) leidas.add(String(p.id));
+    let quedan = 0;
     try {
       const pdfjs = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.min.mjs');
       pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.2.67/pdf.worker.min.mjs';
       const jugados = filas.filter(f => f.id.startsWith('torneo:')).flatMap(f => f.data.partidos || [])
-        .filter(p => p.gl != null && p.acta).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+        .filter(p => p.gl != null && p.acta && !leidas.has(String(p.id))).sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+      // como mucho 20 actas por vez, una a una y con pausa, para que la federación no bloquee la conexión
+      const MAX = 20; quedan = Math.max(0, jugados.length - MAX); jugados.splice(MAX);
       const dors = {}; let hechos = 0, fallos = 0;
       const uno = async p => {
         try {
           const lados = await leerActa(pdfjs, p.acta);
+          leidas.add(String(p.id));
           for (const [lado, eqp] of [[0, p.l], [1, p.v]]) {
             const d = dors[eqp.id] ??= { nombre: String(eqp.n).trim(), jug: {} };
             for (const j of lados[lado]) d.jug[j.n] = { n: j.n, d: j.d, f: p.fecha };
@@ -48,15 +70,16 @@
         } catch (e) { fallos++ }
         aviso('Leyendo actas… ' + (++hechos) + '/' + jugados.length);
       };
-      for (let i = 0; i < jugados.length; i += 4) await Promise.all(jugados.slice(i, i + 4).map(uno));
+      if (!jugados.length) aviso('No hay actas nuevas.');
+      for (const p of jugados) { await uno(p); await espera(2500) }
       for (const [id, d] of Object.entries(dors)) filas.push({ id: 'dorsales:' + id, data: { nombre: d.nombre, jug: Object.values(d.jug) } });
+      filas.push({ id: 'leidas:0', data: { ids: [...leidas] } });
     } catch (e) { console.warn('actas', e) }
     aviso('Enviando a la app…');
-    const enviar = () => W.postMessage({ tipo: 'amics-import', filas }, APP);
+    const enviar = () => W.postMessage({ tipo: 'amics-import', filas, quedan }, APP);
     window.addEventListener('message', ev => {
       if (ev.origin !== APP) return;
-      if (ev.data === 'amics-listo') enviar();
-      if (ev.data && ev.data.tipo === 'amics-hecho') { aviso(ev.data.texto); setTimeout(() => caja.remove(), 6000) }
+      if (ev.data && ev.data.tipo === 'amics-hecho') { aviso(ev.data.texto); setTimeout(() => caja.remove(), 9000) }
     });
     enviar();
   } catch (e) { aviso('No se pudo leer la federación: ' + (e.message || e)) }
