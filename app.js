@@ -231,7 +231,8 @@ function renderLive(){
   const m=cur(),eq=equipo();const evs=m?eventos(m.id):[];
   const [a,b]=marcador(evs);
   const L=m&&!m.casa;
-  $('nA').textContent=L?m.rival:eq.nombre;$('nB').textContent=L?eq.nombre:(m?m.rival:'Rival');
+  const nosH=crestNos(26)+'<span>'+esc(eq.nombre)+'</span>',rivH=(m?crestRival(m):'')+'<span>'+esc(m?m.rival:'Rival')+'</span>';
+  $('nA').innerHTML=L?rivH:nosH;$('nB').innerHTML=L?nosH:rivH;
   $('gA').textContent=L?b:a;$('gB').textContent=L?a:b;
   $('half').textContent=(m?.parte||1)+'ª parte';
   if(!m){$('live').innerHTML=`<p class="hint">No hay ningún partido abierto del ${EQ[S.eq]}.</p><button class="ora" id="goNew">Crear partido</button>`;$('goNew').onclick=()=>ver('partidos');return}
@@ -440,8 +441,12 @@ function renderPar(){
   <label>Fecha<input id="nf" type="date" value="${hoy()}"></label>
   <label>Jugamos<select id="nc"><option value="1">En casa</option><option value="0">Fuera</option></select></label>
   <button class="ora" style="align-self:end">Empezar partido</button></form></div><div class="mlist">`;
-  h+=ps.map(p=>{const [a,b]=marcador(eventos(p.id));const ab=S.actual[S.eq]===p.id;return `<button data-open="${esc(p.id)}" class="${ab?'on':''}"><span><b>${esc(p.casa?n+' – '+p.rival:p.rival+' – '+n)}</b><br><span class="note">${esc(p.fecha)}${ab?' · abierto':''}</span></span><span class="r">${p.casa?a+'-'+b:b+'-'+a}</span></button>`}).join('')||'<p class="hint">Aún no hay partidos de este equipo.</p>';
+  h+=ps.map(p=>{const [a,b]=marcador(eventos(p.id));const ab=S.actual[S.eq]===p.id;return `<button data-open="${esc(p.id)}" class="${ab?'on':''}"><span><b class="tm">${crestRival(p)}${esc(p.casa?n+' – '+p.rival:p.rival+' – '+n)}</b><br><span class="note">${esc(p.fecha)}${ab?' · abierto':''}</span></span><span class="r">${p.casa?a+'-'+b:b+'-'+a}</span></button>`}).join('')||'<p class="hint">Aún no hay partidos de este equipo.</p>';
   h+='</div>';
+  {const t=torneoEq();if(t){const ya=new Set(ps.map(p=>p.of).filter(Boolean));const prox=t.partidos.filter(p=>(esAmics(p.l.n)||esAmics(p.v.n))&&!ya.has(p.id)).sort((a,b)=>a.j-b.j);
+    h+=`<h3>Calendario oficial</h3><p class="note">Toca un partido para prepararlo con su rival, plantilla y dorsales.</p><div class="cal">${prox.map(p=>{const casa=esAmics(p.l.n);const r=casa?p.v:p.l;
+      return `<button data-of="${p.id}"><span class="d">J${p.j}<br>${esc(fechaTxt(p.fecha))}</span><span><b class="tm">${crest(escudoUrl(r.e),26)}${casa?'vs ':'en '}${esc(r.n.trim())}</b><br><span class="note">${casa?'En casa':'Fuera'}</span></span><span class="r">${p.gl!=null?(casa?p.gl+'-'+p.gv:p.gv+'-'+p.gl):''}</span></button>`}).join('')}</div>`}
+   else h+=`<p class="note" style="margin-top:14px">El calendario oficial aparecerá aquí cuando importes los datos de la federación (pestaña Liga).</p>`}
   if(ps.length)h+=`<h3>Borrar un partido</h3><div class="row"><select id="bsel" style="flex:1">${ps.map(p=>`<option value="${esc(p.id)}" ${p.id===borrarId?'selected':''}>${esc(p.rival)} · ${esc(p.fecha)}</option>`).join('')}</select><button id="bdel">${borrarId?'Pulsa otra vez para confirmar':'Borrar'}</button></div>`;
   $('par').innerHTML=h;
   $('fnew').onsubmit=ev=>{ev.preventDefault();const rival=$('nr').value.trim();if(!rival)return;
@@ -450,6 +455,7 @@ function renderPar(){
 }
 $('par').addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b)return;
+  if(b.dataset.of){prepararOficial(b.dataset.of);return}
   if(b.dataset.open){S.actual[S.eq]=b.dataset.open;guardar();ver('partido');return}
   if(b.id==='bdel'){const id=$('bsel').value;
     if(borrarId!==id){borrarId=id;renderPar();return}
@@ -462,7 +468,7 @@ function renderEq(){
   $('eq').innerHTML=`<h2>Plantilla · ${EQ[S.eq]}</h2><label class="lbl" style="display:block">Nombre que sale en el marcador<input id="en" value="${esc(eq.nombre)}"></label>
   <h3>Jugadores (${js.length})</h3><p class="note">Marca "Portero" en los porteros: así salen en las paradas.</p>
   ${js.map(j=>`<div class="prow" data-id="${esc(j.id)}"><input aria-label="Dorsal" inputmode="numeric" data-f="dorsal" value="${esc(j.dorsal)}"><input aria-label="Nombre" data-f="nombre" value="${esc(j.nombre)}"><label><input type="checkbox" data-f="portero" ${j.portero?'checked':''}>Portero</label><button data-rm aria-label="Quitar">✕</button></div>`).join('')}
-  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 13</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
+  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 14</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
   $('salir').onclick=salir;
   $('recargar').onclick=async()=>{$('diag').textContent='Cargando…';let ok=false;
     if(!sb){$('diag').textContent='No se ha cargado la conexión (supabase.js).';return}
@@ -484,6 +490,11 @@ $('eq').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b
 const esAmics=n=>/AMICS/i.test(n||'');
 function torneoEq(){const of=S.of||{};return Object.entries(of).filter(([k,v])=>k.startsWith('torneo:')&&v.equipo===S.eq).map(([k,v])=>({id:k.slice(7),...v}))[0]||null}
 function clasifEq(t){return t?(S.of||{})['clasif:'+t.id]:null}
+const escudoUrl=e=>{e=String(e||'');if(!/^(https?:)?\/\/([\w-]+\.)*isquad\.es\//.test(e))return '';return e.startsWith('//')?'https:'+e:e};
+const crest=(u,n=22)=>u?`<img class="cr" src="${esc(u)}" alt="" loading="lazy" width="${n}" height="${n}" onerror="this.remove()">`:'';
+function escudosEq(t){const r={};for(const p of t?.partidos||[]){r[p.l.id]=escudoUrl(p.l.e);r[p.v.id]=escudoUrl(p.v.e)}return r}
+const crestRival=m=>m&&m.rescudo?crest(m.rescudo,26):'';
+const crestNos=n=>`<img class="cr" src="escudo.png" alt="" width="${n||22}" height="${n||22}" style="object-fit:contain">`;
 function nombresEq(t){const n={};for(const p of t?.partidos||[]){n[p.l.id]=p.l.n.trim();n[p.v.id]=p.v.n.trim()}return n}
 function plantillaRival(m){if(!m||!m.rteam)return [];const p=(S.of||{})['plantilla:'+m.rteam];return (p?.jugadores||[]).filter(j=>!j.baja).map(j=>({n:j.n,goles:j.goles}))}
 const fechaTxt=f=>{if(!f)return '';const [d,h]=String(f).split(' ');const [y,mo,da]=d.split('-');const dias=['dom','lun','mar','mié','jue','vie','sáb'];const dt=new Date(+y,+mo-1,+da);return dias[dt.getDay()]+' '+da+'/'+mo+(h&&h!=='00:00:00'?' '+h.slice(0,5):'')};
@@ -497,15 +508,15 @@ function renderLiga(){
   const p0=t.partidos.find(p=>p.competicion);
   h+=`<p class="note">${esc(p0?.competicion||'')} · ${esc(p0?.grupo||'')} · actualizado ${new Date(t.u).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})}</p>
   <div class="seg"><button data-lt="clasif" class="${ligaTab==='clasif'?'on':''}">Clasificación</button><button data-lt="cal" class="${ligaTab==='cal'?'on':''}">Nuestros partidos</button><button data-lt="res" class="${ligaTab==='res'?'on':''}">Jornadas</button></div>`;
-  const nom=nombresEq(t);
+  const nom=nombresEq(t),esc_=escudosEq(t);
   if(ligaTab==='clasif'){const c=clasifEq(t);const f=(c?.filas||[]).slice().sort((a,b)=>a.posicion-b.posicion);
-    h+=f.length?`<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Equipo</th><th>Pts</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>Dif</th></tr></thead><tbody>${f.map(r=>`<tr class="${esAmics(nom[r.id_equipo])?'me':''}"><td>${r.posicion}. ${esc(nom[r.id_equipo]||'Equipo '+r.id_equipo)}</td><td>${r.puntos}</td><td>${r.jugados}</td><td>${r.ganados}</td><td>${r.empatados}</td><td>${r.perdidos}</td><td>${r.goles_a_favor}</td><td>${r.goles_en_contra}</td><td>${r.diferencia_goles>0?'+':''}${r.diferencia_goles}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">Sin clasificación todavía.</p>';}
+    h+=f.length?`<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Equipo</th><th>Pts</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>Dif</th></tr></thead><tbody>${f.map(r=>`<tr class="${esAmics(nom[r.id_equipo])?'me':''}"><td><span class="tm">${r.posicion}. ${crest(esc_[r.id_equipo])}${esc(nom[r.id_equipo]||'Equipo '+r.id_equipo)}</span></td><td>${r.puntos}</td><td>${r.jugados}</td><td>${r.ganados}</td><td>${r.empatados}</td><td>${r.perdidos}</td><td>${r.goles_a_favor}</td><td>${r.goles_en_contra}</td><td>${r.diferencia_goles>0?'+':''}${r.diferencia_goles}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">Sin clasificación todavía.</p>';}
   if(ligaTab==='cal'){const ps=t.partidos.filter(p=>esAmics(p.l.n)||esAmics(p.v.n)).sort((a,b)=>a.j-b.j);
     h+=`<p class="note" style="margin-top:10px">Toca un partido para prepararlo en la app: se crea con la fecha, el rival y su plantilla.</p><div class="cal">${ps.map(p=>{const casa=esAmics(p.l.n);const riv=(casa?p.v:p.l).n.trim();const ya=S.partidos['of'+p.id];
-      return `<button data-of="${p.id}"><span class="d">J${p.j}<br>${esc(fechaTxt(p.fecha))}</span><span><b>${casa?'vs ':'en '}${esc(riv)}</b><br><span class="note">${casa?'En casa':'Fuera'}${ya&&!ya.borrado?' · preparado en la app':''}</span></span><span class="r">${p.gl!=null?(casa?p.gl+'-'+p.gv:p.gv+'-'+p.gl):''}</span></button>`}).join('')}</div>`;}
+      return `<button data-of="${p.id}"><span class="d">J${p.j}<br>${esc(fechaTxt(p.fecha))}</span><span><b class="tm">${crest(escudoUrl((casa?p.v:p.l).e),26)}${casa?'vs ':'en '}${esc(riv)}</b><br><span class="note">${casa?'En casa':'Fuera'}${ya&&!ya.borrado?' · preparado en la app':''}</span></span><span class="r">${p.gl!=null?(casa?p.gl+'-'+p.gv:p.gv+'-'+p.gl):''}</span></button>`}).join('')}</div>`;}
   if(ligaTab==='res'){const js=[...new Set(t.partidos.map(p=>p.j))].sort((a,b)=>a-b);const j=ligaJ??Math.max(1,(t.actual||1));
     h+=`<label class="lbl" style="display:block;margin-top:10px">Jornada<select id="ljor">${js.map(x=>`<option value="${x}" ${x===j?'selected':''}>Jornada ${x}</option>`).join('')}</select></label>`+
-      t.partidos.filter(p=>p.j===j).map(p=>`<div class="jor"><span class="l ${esAmics(p.l.n)?'me':''}">${esc(p.l.n.trim())}</span><span class="r">${p.gl!=null?p.gl+' - '+p.gv:'<span class="note">'+esc(fechaTxt(p.fecha))+'</span>'}</span><span class="${esAmics(p.v.n)?'me':''}">${esc(p.v.n.trim())}</span></div>`).join('');}
+      t.partidos.filter(p=>p.j===j).map(p=>`<div class="jor"><span class="l ${esAmics(p.l.n)?'me':''}">${esc(p.l.n.trim())} ${crest(escudoUrl(p.l.e))}</span><span class="r">${p.gl!=null?p.gl+' - '+p.gv:'<span class="note">'+esc(fechaTxt(p.fecha))+'</span>'}</span><span class="${esAmics(p.v.n)?'me':''}">${crest(escudoUrl(p.v.e))} ${esc(p.v.n.trim())}</span></div>`).join('');}
   h+=importadorHTML()+`<button id="lsync2">Recargar datos</button>`;
   $('liga').innerHTML=h;
 }
@@ -516,12 +527,13 @@ $('liga').addEventListener('click',async e=>{const b=e.target.closest('button');
   if(b.id==='lsync'){if(!sb||!sesion){toast('Necesitas conexión');return}$('lmsg').textContent='Leyendo la web de la federación… (puede tardar un minuto)';
     try{const {data,error}=await sb.rpc('sync_isquad');if(error)throw error;await descargar();renderLiga();toast(String(data||'Actualizado'))}
     catch(err){$('lmsg').textContent='No se pudo: '+(err.message||err)}return}
-  if(b.dataset.of){const t=torneoEq();const p=t.partidos.find(x=>String(x.id)===b.dataset.of);if(!p)return;
-    const id='of'+p.id;const casa=esAmics(p.l.n);let m=S.partidos[id];
-    if(!m||m.borrado){m={id,eq:S.eq,rival:(casa?p.v:p.l).n.trim(),fecha:String(p.fecha||'').slice(0,10)||hoy(),hora:String(p.fecha||'').slice(11,16),casa,reloj:{acc:0,ini:null},parte:1,gk:null,rjug:[],conv:[],of:p.id,rteam:(casa?p.v:p.l).id,u:0};S.partidos[id]=m;m.gk=porteros()[0]?.id||null;m.rjug=dorsalesRival(m).map(j=>({d:j.d,n:j.n}))}
-    else{m.rteam=(casa?p.v:p.l).id;m.fecha=String(p.fecha||'').slice(0,10)||m.fecha}
-    S.actual[S.eq]=id;tocaP(m);ver('partido');if(!(m.conv||[]).length&&equipo().jug.length)pedirConv()}
+  if(b.dataset.of){prepararOficial(b.dataset.of)}
 });
+function prepararOficial(pid){{const t=torneoEq();const p=t&&t.partidos.find(x=>String(x.id)===String(pid));if(!p)return;const id='of'+p.id;const casa=esAmics(p.l.n);let m=S.partidos[id];
+    if(!m||m.borrado){m={id,eq:S.eq,rival:(casa?p.v:p.l).n.trim(),fecha:String(p.fecha||'').slice(0,10)||hoy(),hora:String(p.fecha||'').slice(11,16),casa,reloj:{acc:0,ini:null},parte:1,gk:null,rjug:[],conv:[],of:p.id,rteam:(casa?p.v:p.l).id,rescudo:escudoUrl((casa?p.v:p.l).e),u:0};S.partidos[id]=m;m.gk=porteros()[0]?.id||null;m.rjug=dorsalesRival(m).map(j=>({d:j.d,n:j.n}))}
+    else{m.rteam=(casa?p.v:p.l).id;m.rescudo=escudoUrl((casa?p.v:p.l).e);m.fecha=String(p.fecha||'').slice(0,10)||m.fecha}
+    S.actual[S.eq]=id;tocaP(m);ver('partido');if(!(m.conv||[]).length&&equipo().jug.length)pedirConv()}
+}
 
 // ---------- match video ----------
 const vidLocal={};let V={key:null,yt:null,el:null,ready:false};let ytCarga=null;
