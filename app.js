@@ -420,6 +420,7 @@ function normVoz(t){
   let w=s.trim().split(' '),o=[];
   for(let i=0;i<w.length;i++){const a=NUMW[w[i]];
     if(a!=null&&a>=20&&a%10===0&&(w[i+1]==='y'||w[i+1]==='i')&&NUMW[w[i+2]]!=null&&NUMW[w[i+2]]<10){o.push(String(a+NUMW[w[i+2]]));i+=2;continue}
+    if(a!=null&&a>=30&&a%10===0&&NUMW[w[i+1]]!=null&&NUMW[w[i+1]]>0&&NUMW[w[i+1]]<10){o.push(String(a+NUMW[w[i+1]]));i+=1;continue}
     if(/^(vint|veinti)/.test(w[i])&&a==null){const r=w[i].replace(/^(vint|veinti)/,'');if(NUMW[r]!=null&&NUMW[r]<10){o.push(String(20+NUMW[r]));continue}}
     o.push(a!=null?String(a):w[i])}
   return ' '+o.join(' ')+' ';
@@ -430,8 +431,8 @@ function entenderVoz(texto,m){
   if(/ TM /.test(s))return {ok:true,tm:/ (rival|contrario|ellos) /.test(s)};
   const take=(re)=>{const x=s.match(re);if(!x)return null;s=s.replace(x[0],' ');return x};
   // modifiers with their numbers
-  let x=take(/ (asistencia|assistencia|asiste|asistida|pase) (del |de |el |de la )?(\d+) /);if(x)r.as=x[3];
-  x=take(/ (provoca|provocado|provocada|provocat|provocada por|provocado por|lo provoca|la provoca|forzado por) (por |el |del |de )?(\d+) /);if(x)r.prov=x[3];
+  let x=take(/ (asistencia|assistencia|asiste|asistida|pase) (del |de |el |de la |pel |per |por )?(\d+) /);if(x)r.as=x[3];
+  x=take(/ (provoca|provocado|provocada|provocat|provocada por|provocado por|lo provoca|la provoca|forzado por) (por |el |del |de |pel |per |per el )?(\d+) /);if(x)r.prov=x[3];
   x=take(/ (paradas?|aturada|atura) (del |de |el |de nuestro |del portero )(\d+) /);if(x){r.gk=x[3];r.parGk=1;s=' parada '+s}
   x=take(/ (portero|porter) (\d+) /);if(x)r.gk=x[2];
   const riv=r.parGk||/ (rival|contrario|contrari|ellos) /.test(s);s=s.replace(/ (rival|contrario|contrari|ellos) /g,' ');
