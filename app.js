@@ -133,6 +133,23 @@ const tiempoReloj=m=>m?m.reloj.acc+(m.reloj.ini?Math.max(0,Date.now()-m.reloj.in
 const tiempo=m=>{const v=typeof tiempoVideo==='function'?tiempoVideo(m):null;return v&&v.t!=null?v.t:tiempoReloj(m)};
 $('clk').onclick=()=>{const m=cur();if(!m)return;
   if(m.reloj.ini){m.reloj.acc=tiempo(m);m.reloj.ini=null}else m.reloj.ini=Date.now();tocaP(m);tick()};
+function ponerReloj(m,seg){seg=Math.max(0,Math.round(seg));m.reloj.acc=seg;if(m.reloj.ini)m.reloj.ini=Date.now();tocaP(m);tick()}
+$('ajrel').onclick=()=>{const m=cur();if(!m)return;
+  const pint=()=>{const t=tiempoReloj(m);
+    $('sh').innerHTML=`<h2>Ajustar el reloj</h2><p style="font:800 44px/1 'Barlow Condensed',sans-serif;text-align:center;margin:6px 0 12px" id="ajv">${mmss(t)}</p>
+    <div class="acts">${[[-60,'−1 min'],[-10,'−10 s'],[-1,'−1 s'],[1,'+1 s'],[10,'+10 s'],[60,'+1 min']].map(([d,l])=>`<button class="ac" data-d="${d}">${l}</button>`).join('')}</div>
+    <form id="fpon" class="f2" style="margin-top:12px"><label>Poner en (minutos:segundos)<input id="pon" inputmode="numeric" placeholder="25:30" autocomplete="off"></label><button class="pri" style="align-self:end">Poner</button></form>
+    <div class="acts" style="margin-top:12px;grid-template-columns:repeat(2,minmax(0,1fr))"><button class="ac x" data-cero>Poner a 00:00</button><button class="ac" data-p2>Inicio 2ª parte (30:00)</button></div>
+    <p class="note">${m.reloj.ini?'El reloj está en marcha: sigue contando desde la hora que pongas.':'El reloj está parado.'} El marcador de goles no cambia: para quitar un gol, usa "Deshacer" o la ✕ de la acción.</p>
+    <button class="skip" data-x>Cerrar</button>`;
+    $('fpon').onsubmit=ev=>{ev.preventDefault();const v=$('pon').value.trim();const r=v.match(/^(\d{1,3})(?:[:.,'´ ](\d{1,2}))?$/);if(!r){toast('Escribe la hora como 25:30');return}ponerReloj(m,(+r[1])*60+(+(r[2]||0)));pint();toast('Reloj en '+mmss(tiempoReloj(m)))}};
+  pint();abrir();
+  $('sh').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;
+    if('x' in b.dataset){cerrar();return}
+    if(b.dataset.d){ponerReloj(m,tiempoReloj(m)+(+b.dataset.d));$('ajv').textContent=mmss(tiempoReloj(m));return}
+    if('cero' in b.dataset){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='¿Seguro? Pulsa otra vez';return}m.parte=1;ponerReloj(m,0);render();pint();toast('Reloj a 00:00');return}
+    if('p2' in b.dataset){m.parte=2;ponerReloj(m,1800);render();pint();toast('2ª parte: reloj en 30:00');return}};
+};
 $('half').onclick=()=>{const m=cur();if(!m)return;m.parte=m.parte===1?2:1;
   if(m.parte===2&&tiempo(m)<1800&&!m.reloj.ini)m.reloj.acc=1800;
   tocaP(m);render();toast(m.parte===2?'Segunda parte (reloj a 30:00 si iba por debajo)':'Primera parte')};
@@ -445,7 +462,7 @@ function renderEq(){
   $('eq').innerHTML=`<h2>Plantilla · ${EQ[S.eq]}</h2><label class="lbl" style="display:block">Nombre que sale en el marcador<input id="en" value="${esc(eq.nombre)}"></label>
   <h3>Jugadores (${js.length})</h3><p class="note">Marca "Portero" en los porteros: así salen en las paradas.</p>
   ${js.map(j=>`<div class="prow" data-id="${esc(j.id)}"><input aria-label="Dorsal" inputmode="numeric" data-f="dorsal" value="${esc(j.dorsal)}"><input aria-label="Nombre" data-f="nombre" value="${esc(j.nombre)}"><label><input type="checkbox" data-f="portero" ${j.portero?'checked':''}>Portero</label><button data-rm aria-label="Quitar">✕</button></div>`).join('')}
-  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 12</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
+  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 13</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
   $('salir').onclick=salir;
   $('recargar').onclick=async()=>{$('diag').textContent='Cargando…';let ok=false;
     if(!sb){$('diag').textContent='No se ha cargado la conexión (supabase.js).';return}
