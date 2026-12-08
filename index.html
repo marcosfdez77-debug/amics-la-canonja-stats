@@ -45,6 +45,23 @@ h2{font-size:32px}h3{font-size:20px;margin:18px 0 8px}
 .excl{max-width:760px;margin:10px auto 0;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;min-height:0}
 .chip{background:#fff;color:var(--blue);border-radius:999px;padding:4px 10px;font-weight:700;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .chip.r{background:var(--or);color:#fff}.chip.done{background:var(--ok);color:#fff}
+.chip.big{font-size:20px;padding:6px 14px}.chip.big b{font:800 26px/1 "Barlow Condensed",sans-serif;margin-left:4px}.chip s{color:var(--red);font-weight:800}.chip.r s{color:#fff}
+.enp{flex-basis:100%;text-align:center;font-size:17px;font-weight:600}.enp b{font:800 24px/1 "Barlow Condensed",sans-serif}
+.tmrow{max-width:760px;margin:8px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tmrow button{background:#04254f;color:#fff;font-weight:700;min-height:40px;border:1px solid #ffffff44}.tmrow button small{opacity:.8;margin-left:4px}.tmrow button:disabled{opacity:.45}
+.tmbox{max-width:760px;margin:8px auto 0;background:var(--yel);color:#1a1400;border-radius:12px;padding:10px;text-align:center;display:flex;flex-direction:column;cursor:pointer}
+.tmbox[hidden]{display:none}.tmbox b{font:800 30px/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.pl .ex{font-style:normal;font-size:12px;font-weight:800;background:var(--red);color:#fff;border-radius:6px;padding:0 5px;margin-top:2px}
+.pl.desc{opacity:.6}.pl.desc b,.pl.desc small{text-decoration:line-through}
+.log button.conf{background:var(--red);color:#fff;font-weight:700}
+.tramos td.pos{color:var(--ok);font-weight:800}.tramos td.neg{color:var(--red);font-weight:800}
+.modo{margin:4px 0 6px}
+.voz .mic{width:100%;min-height:110px;font:800 30px/1 "Barlow Condensed",sans-serif;background:var(--or);color:#fff;border-radius:18px;margin-top:8px}
+.voz .mic.on{background:var(--red);animation:pul 1s infinite alternate}@keyframes pul{to{opacity:.7}}
+.vdir{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:15px}.vdir input{width:22px;min-height:22px}
+.verr{color:var(--red);font-weight:600}
+.vprev{background:var(--card);border:2px solid var(--or);border-radius:12px;padding:12px;margin-top:10px}.vprev b{font-size:18px}
+.qd{margin-top:12px}.qd summary{cursor:pointer;font-weight:700;min-height:36px}.qd li{margin:2px 0}
 /* player + action grids */
 .lbl{font-size:14px;color:var(--mut);margin:14px 0 6px;font-weight:600}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:8px}
@@ -158,6 +175,8 @@ th{font-size:13px;color:var(--mut);font-weight:600}
       <div class="mid"><button class="clk" id="clk" aria-label="Iniciar o parar el reloj">00:00</button><div style="display:flex;gap:6px"><button class="half" id="half">1ª parte</button><button class="half" id="ajrel">Ajustar</button></div></div>
       <div><div class="tn" id="nB">Rival</div><div class="gl" id="gB">0</div></div>
     </div>
+    <div class="tmrow" id="tmrow"></div>
+    <div class="tmbox" id="tmbox" hidden role="status"><b></b><small>Toca para cerrar</small></div>
     <div class="excl" id="excl"></div>
     <div class="parc" id="parc"></div>
     <div class="gkp" id="gkp"></div>
@@ -188,8 +207,8 @@ th{font-size:13px;color:var(--mut);font-weight:600}
 <label>Email<input id="lmail" type="email" autocomplete="username" required></label>
 <label>Contraseña<input id="lpass" type="password" autocomplete="current-password" required></label>
 <button class="ora" id="lbtn">Entrar</button><div class="err" id="lerr" role="alert"></div></form></div>
-<script src="supabase.js?v=14"></script>
-<script src="config.js?v=14"></script>
-<script src="app.js?v=14"></script>
+<script src="supabase.js?v=15"></script>
+<script src="config.js?v=15"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
