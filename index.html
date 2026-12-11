@@ -47,6 +47,10 @@ h2{font-size:32px}h3{font-size:20px;margin:18px 0 8px}
 .chip.r{background:var(--or);color:#fff}.chip.done{background:var(--ok);color:#fff}
 .chip.big{font-size:20px;padding:6px 14px}.chip.big b{font:800 26px/1 "Barlow Condensed",sans-serif;margin-left:4px}.chip s{color:var(--red);font-weight:800}.chip.r s{color:#fff}
 .enp{flex-basis:100%;text-align:center;font-size:17px;font-weight:600}.enp b{font:800 24px/1 "Barlow Condensed",sans-serif}
+.posrow{max-width:760px;margin:10px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}.posrow[hidden]{display:none}
+.posrow button{display:flex;flex-direction:column;align-items:center;background:#04254f;color:#fff;border:2px solid #ffffff33;min-height:52px;line-height:1.15}
+.posrow button b{font:800 20px/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}.posrow button small{font-size:12px;opacity:.85}
+#posA.on{background:var(--ok);border-color:#fff}#posR.on{background:var(--or);border-color:#fff}
 .tmrow{max-width:760px;margin:8px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tmrow button{background:#04254f;color:#fff;font-weight:700;min-height:40px;border:1px solid #ffffff44}.tmrow button small{opacity:.8;margin-left:4px}.tmrow button:disabled{opacity:.45}
 .tmbox{max-width:760px;margin:8px auto 0;background:var(--yel);color:#1a1400;border-radius:12px;padding:10px;text-align:center;display:flex;flex-direction:column;cursor:pointer}
@@ -175,6 +179,7 @@ th{font-size:13px;color:var(--mut);font-weight:600}
       <div class="mid"><button class="clk" id="clk" aria-label="Iniciar o parar el reloj">00:00</button><div style="display:flex;gap:6px"><button class="half" id="half">1ª parte</button><button class="half" id="ajrel">Ajustar</button></div></div>
       <div><div class="tn" id="nB">Rival</div><div class="gl" id="gB">0</div></div>
     </div>
+    <div class="posrow" id="posrow" hidden><button id="posA" data-pos="A"><b>Atacamos</b><small></small></button><button id="posR" data-pos="R"><b>Defendemos</b><small></small></button></div>
     <div class="tmrow" id="tmrow"></div>
     <div class="tmbox" id="tmbox" hidden role="status"><b></b><small>Toca para cerrar</small></div>
     <div class="excl" id="excl"></div>
@@ -207,8 +212,8 @@ th{font-size:13px;color:var(--mut);font-weight:600}
 <label>Email<input id="lmail" type="email" autocomplete="username" required></label>
 <label>Contraseña<input id="lpass" type="password" autocomplete="current-password" required></label>
 <button class="ora" id="lbtn">Entrar</button><div class="err" id="lerr" role="alert"></div></form></div>
-<script src="supabase.js?v=15b"></script>
-<script src="config.js?v=15b"></script>
-<script src="app.js?v=15b"></script>
+<script src="supabase.js?v=16"></script>
+<script src="config.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

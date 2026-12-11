@@ -165,6 +165,26 @@ function sanciones(evs){const n={},out=[];
   return out}
 function estadoJug(evs){const r={};for(const s of sanciones(evs)){const o=r[s.k]??={dos:0,desc:false};o.dos=s.num;if(s.desc)o.desc=true}return r}
 let finAvisado=null;const tmCerr=new Set(),tmFin=new Set();
+// ---------- possession: number of attacks and time attacking / defending ----------
+const POS_A=new Set(['rob','rgol','rpar','rfue','rper']); // after these we attack
+const POS_R=new Set(['gol','par','fue','per']); // after these the rival attacks
+function posLista(m,evs){const ids=new Set(evs.map(e=>e.id));return (m.pos||[]).filter(p=>!p.e||ids.has(p.e)).sort((a,b)=>a.t-b.t||(a.c||0)-(b.c||0))}
+function posActual(m,evs){const l=posLista(m,evs);return l.length?l[l.length-1]:null}
+const finPartido=(m,evs)=>Math.max(m===cur()?tiempo(m):tiempoReloj(m),...evs.map(e=>e.t),...(m.pos||[]).map(p=>p.t),0);
+function posStats(m,evs,tEnd){const l=posLista(m,evs);const r={A:{n:0,s:0,g:0,t0:null},R:{n:0,s:0,g:0,t0:null}};let prev=null;
+  if(tEnd==null)tEnd=finPartido(m,evs);
+  for(let i=0;i<l.length;i++){const p=l[i],fin=i+1<l.length?l[i+1].t:tEnd;if(p.l!==prev){r[p.l].n++;prev=p.l;r[p.l].t0=p.t}r[p.l].s+=Math.max(0,fin-p.t)}
+  for(const e of evs){if(e.a==='gol')r.A.g++;if(e.a==='rgol')r.R.g++}
+  return r}
+function cambiarPos(m,l,t,eid){const a=posActual(m,eventos(m.id));if(a&&a.l===l)return false;(m.pos??=[]).push({t:Math.floor(t),l,c:Date.now(),e:eid||null});tocaP(m);return true}
+function pintarPos(m,t){const el=$('posrow');if(!m){el.hidden=true;return}el.hidden=false;
+  const evs=eventos(m.id),a=posActual(m,evs),r=posStats(m,evs,t);
+  const bA=$('posA'),bR=$('posR');bA.classList.toggle('on',a?.l==='A');bR.classList.toggle('on',a?.l==='R');
+  const dur=x=>a&&a.l===x?' '+mmss(t-r[x].t0):'';
+  bA.querySelector('b').textContent='Atacamos'+dur('A');bR.querySelector('b').textContent='Defendemos'+dur('R');
+  bA.querySelector('small').textContent=r.A.n+' ataques · '+mmss(r.A.s);bR.querySelector('small').textContent=r.R.n+' ataques rival · '+mmss(r.R.s)}
+$('posrow').addEventListener('click',ev=>{const b=ev.target.closest('[data-pos]');const m=cur();if(!b||!m)return;
+  if(cambiarPos(m,b.dataset.pos,tiempo(m))){tick();toast(b.dataset.pos==='A'?'Empieza nuestro ataque':'Empieza el ataque rival')}});
 function tick(){
   const m=cur();
   // end of each half: the clock stops by itself (only with the clock, not while following a video)
@@ -173,7 +193,7 @@ function tick(){
       if(m.parte!==2){m.parte=2;tocaP(m);render();alarma('Final de la 1ª parte','El reloj se ha parado. Tócalo para empezar la 2ª parte. Toca para cerrar.')}
       else{tocaP(m);render();alarma('Final del partido','El reloj se ha parado. Toca para cerrar.')}}}
   const t=tiempo(m);$('clk').textContent=mmss(t);$('clk').classList.toggle('run',!!m?.reloj.ini);
-  if(!m){$('excl').innerHTML='';$('tmbox').hidden=true;return}
+  if(!m){$('excl').innerHTML='';$('tmbox').hidden=true;pintarPos(null);return}
   const evs=eventos(m.id);
   const ch=[];let fa=0,fb=0;
   for(const s of sanciones(evs)){const e=s.e;
@@ -191,6 +211,7 @@ function tick(){
     else{tb.hidden=true;if(r>-5&&!tmFin.has(tm.id)){tmFin.add(tm.id);alarma('Fin del tiempo muerto','Toca para cerrar.')}}}
   else tb.hidden=true;
   parciales(m,t);
+  pintarPos(m,t);
   porteria(m);
 }
 $('tmbox').addEventListener('click',()=>{const m=cur();if(!m)return;const tm=[...eventos(m.id)].reverse().find(e=>ALL[e.a]?.tm);if(tm)tmCerr.add(tm.id);$('tmbox').hidden=true});
@@ -330,7 +351,8 @@ $('live').addEventListener('click',ev=>{
 $('tmrow').addEventListener('click',ev=>{const b=ev.target.closest('[data-tm]');if(b)tiempoMuerto(b.dataset.tm==='1',tiempoVideo(cur()))});
 function anotar(e){const m=cur();
   const antes=estadoJug(eventos(m.id));
-  mio(m.id).ev.push(e);tocaV(m.id);sel={j:null,rd:null};cerrar();render();
+  mio(m.id).ev.push(e);tocaV(m.id);
+  if(POS_A.has(e.a))cambiarPos(m,'A',e.t,e.id);else if(POS_R.has(e.a))cambiarPos(m,'R',e.t,e.id);sel={j:null,rd:null};cerrar();render();
   const k=e.j==='R'?'R'+(e.rd||'?'):e.j;
   if((e.a==='dos'||e.a==='rdos')&&(antes[k]?.dos||0)>=2&&(e.j!=='R'||e.rd)&&!antes[k]?.desc){alarma('Descalificado: '+nomJ(e.j,e.rd),'Es su 3ª exclusión. El equipo juega 2 minutos con uno menos. Toca para cerrar.');return}
   if(e.a==='roj'||e.a==='rroj'){vibrar(300)}
@@ -539,6 +561,13 @@ function renderRes(){
   <div class="kpi"><b>${pct(sv.p,sv.t)}</b><span>Paradas del portero (${sv.p}/${sv.t})</span></div>
   <div class="kpi"><b>${pct(T.rg,T.rt)}</b><span>Acierto del rival (${T.rg}/${T.rt})</span></div>
   <div class="kpi"><b>${T.per} / ${T.rob}</b><span>Pérdidas / robos</span></div></div>`;
+  {const P=posTotal(lista);if(P.A.n||P.R.n){const tt=P.A.s+P.R.s;
+    h+=`<h3>Ataques y posesión</h3><div class="kpis"><div class="kpi"><b>${P.A.n} / ${P.R.n}</b><span>Ataques nuestros / del rival</span></div>
+    <div class="kpi"><b>${mmss(P.A.s)}</b><span>Tiempo atacando (${pct(P.A.s,tt)})</span></div>
+    <div class="kpi"><b>${mmss(P.R.s)}</b><span>Tiempo defendiendo (${pct(P.R.s,tt)})</span></div>
+    <div class="kpi"><b>${P.A.n?Math.round(P.A.s/P.A.n):0}" / ${P.R.n?Math.round(P.R.s/P.R.n):0}"</b><span>Duración media del ataque: nuestro / rival</span></div>
+    <div class="kpi"><b>${pct(P.A.g,P.A.n)}</b><span>Ataques nuestros acabados en gol (${P.A.g}/${P.A.n})</span></div>
+    <div class="kpi"><b>${pct(P.R.g,P.R.n)}</b><span>Ataques del rival acabados en gol (${P.R.g}/${P.R.n})</span></div></div>`}}
   const filas=Object.entries(pj).sort((a,b)=>b[1].g-a[1].g||b[1].t-a[1].t);
   const tem=ambito==='todos',pjs=tem?jugados(lista):{};
   h+=`<h3>Jugadores</h3><div class="scroll"><table><thead><tr><th>Jugador</th>${tem?'<th>PJ</th>':''}<th>Goles</th>${tem?'<th>Goles/PJ</th>':''}<th>Tiros</th><th>%</th><th>7m</th><th>Asist.</th><th>7m prov.</th><th>2' prov.</th><th>Robos</th><th>Pérd.</th><th>Am.</th><th>2'</th><th>Roja</th></tr></thead><tbody>`+
@@ -574,6 +603,7 @@ function tramosHTML(m,evs){
   return `<h3>Parciales</h3><div class="scroll"><table class="tramos"><thead><tr><th>Tramo</th><th>Nosotros</th><th>Rival</th><th>Parcial</th></tr></thead><tbody>`+
     P.map((x,i)=>`<tr><td><b>${i+1}ª parte</b></td><td>${x[0]}</td><td>${x[1]}</td>${c(x[0],x[1])}</tr>`).join('')+
     T.map((x,k)=>`<tr><td>${k*10}'–${lim(k)}'</td><td>${x[0]}</td><td>${x[1]}</td>${c(x[0],x[1])}</tr>`).join('')+'</tbody></table></div>'}
+function posTotal(lista){const r={A:{n:0,s:0,g:0},R:{n:0,s:0,g:0}};for(const p of lista){const x=posStats(p,eventos(p.id));for(const k of ['A','R'])for(const f of ['n','s','g'])r[k][f]+=x[k][f]}return r}
 function texto(lista,pj,T){
   const m=resM(),n=equipo().nombre;let t=ambito==='uno'&&m?`${n} ${T.g}-${T.rg} ${m.rival} (${m.fecha})\n`:`${n}: ${lista.length} partidos\n`;
   t+=`Tiro ${pct(T.g,T.t)} (${T.g}/${T.t}) · Rival ${pct(T.rg,T.rt)}\n`;
@@ -604,6 +634,8 @@ function csvStats(lista){
   for(const [id,g] of Object.entries(T.gk)){const j=jugador(id);fila([j?+j.dorsal||j.dorsal:'',j?j.nombre:'Sin indicar',g.p,g.t,P(g.p,g.t),g.p7,g.t7])}
   fila([]);fila(['RIVAL']);fila(['Dorsal','Nombre','Goles','Tiros','% acierto','Goles 7m','Tiros 7m','Pérdidas','Amarillas','2 minutos','Rojas']);
   for(const [d,r] of Object.entries(rv).sort((a,b)=>(+a[0]||999)-(+b[0]||999))){const n=ambito==='uno'&&m?(m.rjug||[]).find(x=>x.d===d)?.n:'';fila([d==='?'?'Sin dorsal':+d||d,n||'',r.g,r.t,P(r.g,r.t),r.g7,r.t7,r.per,r.ama,r.dos,r.roj])}
+  {const PO=posTotal(lista),tt=PO.A.s+PO.R.s;fila([]);fila(['ATAQUES','Ataques','Tiempo (min:seg)','% del tiempo','Duración media (seg)','Goles','% ataques con gol']);
+    for(const [k,n] of [['A','Nosotros (atacando)'],['R','Rival (defendiendo)']]){const x=PO[k];fila([n,x.n,mmss(x.s),P(x.s,tt),x.n?Math.round(x.s/x.n):'',x.g,P(x.g,x.n)])}}
   fila([]);fila(['ZONAS DE TIRO','Nuestros goles','Nuestros tiros','% nuestro','Goles rival','Tiros rival','% rival']);
   for(const [k,t] of CZ){const a=T.cz[k]||{g:0,t:0},b=T.rcz[k]||{g:0,t:0};fila([t,a.g,a.t,P(a.g,a.t),b.g,b.t,P(b.g,b.t)])}
   return '﻿'+R.join('\n');
@@ -664,7 +696,7 @@ function renderEq(){
   <label class="lbl" style="display:block">Duración de cada parte (minutos)<input id="edur" type="number" inputmode="numeric" min="5" max="45" value="${esc(eq.dur||30)}"></label>
   <h3>Jugadores (${js.length})</h3><p class="note">Marca "Portero" en los porteros: así salen en las paradas.</p>
   ${js.map(j=>`<div class="prow" data-id="${esc(j.id)}"><input aria-label="Dorsal" inputmode="numeric" data-f="dorsal" value="${esc(j.dorsal)}"><input aria-label="Nombre" data-f="nombre" value="${esc(j.nombre)}"><label><input type="checkbox" data-f="portero" ${j.portero?'checked':''}>Portero</label><button data-rm aria-label="Quitar">✕</button></div>`).join('')}
-  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 15</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
+  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 16</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
   $('salir').onclick=salir;
   $('recargar').onclick=async()=>{$('diag').textContent='Cargando…';let ok=false;
     if(!sb){$('diag').textContent='No se ha cargado la conexión (supabase.js).';return}
