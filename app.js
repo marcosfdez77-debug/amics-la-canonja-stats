@@ -143,7 +143,8 @@ $('ajrel').onclick=()=>{const m=cur();if(!m)return;
     <div class="acts">${[[-60,'−1 min'],[-10,'−10 s'],[-1,'−1 s'],[1,'+1 s'],[10,'+10 s'],[60,'+1 min']].map(([d,l])=>`<button class="ac" data-d="${d}">${l}</button>`).join('')}</div>
     <form id="fpon" class="f2" style="margin-top:12px"><label>Poner en (minutos:segundos)<input id="pon" inputmode="numeric" placeholder="25:30" autocomplete="off"></label><button class="pri" style="align-self:end">Poner</button></form>
     <div class="acts" style="margin-top:12px;grid-template-columns:repeat(2,minmax(0,1fr))"><button class="ac x" data-cero>Poner a 00:00</button><button class="ac" data-p2>Inicio 2ª parte (${mmss(durP(m))})</button></div>
-    <button class="ac x" data-reset style="width:100%;margin-top:12px">Reiniciar este partido desde cero</button>
+    <button class="ac" data-gcomo style="width:100%;margin-top:12px">Guardar como… (copia del partido)</button>
+    <button class="ac x" data-reset style="width:100%;margin-top:8px">Reiniciar este partido desde cero</button>
     <p class="note">${m.reloj.ini?'El reloj está en marcha: sigue contando desde la hora que pongas.':'El reloj está parado.'} El marcador de goles no cambia: para quitar un gol, usa "Deshacer" o la ✕ de la acción.</p>
     <button class="skip" data-x>Cerrar</button>`;
     $('fpon').onsubmit=ev=>{ev.preventDefault();const v=$('pon').value.trim();const r=v.match(/^(\d{1,3})(?:[:.,'´ ](\d{1,2}))?$/);if(!r){toast('Escribe la hora como 25:30');return}ponerReloj(m,(+r[1])*60+(+(r[2]||0)));pint();toast('Reloj en '+mmss(tiempoReloj(m)))}};
@@ -152,12 +153,26 @@ $('ajrel').onclick=()=>{const m=cur();if(!m)return;
     if('x' in b.dataset){cerrar();return}
     if(b.dataset.d){ponerReloj(m,tiempoReloj(m)+(+b.dataset.d));$('ajv').textContent=mmss(tiempoReloj(m));return}
     if('cero' in b.dataset){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='¿Seguro? Pulsa otra vez';return}m.parte=1;ponerReloj(m,0);render();pint();toast('Reloj a 00:00');return}
+    if('gcomo' in b.dataset){pedirGuardarComo(m);return}
     if('reset' in b.dataset){
       if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Se borrarán TODAS las acciones de este partido (de todos los móviles). ¿Seguro?';return}
       if(b.dataset.ok==='1'){b.dataset.ok=2;b.textContent='Pulsa una última vez para borrarlo todo';return}
       reiniciarPartido(m);cerrar();toast('Partido reiniciado: marcador 0-0 y reloj a 00:00');return}
     if('p2' in b.dataset){m.parte=2;ponerReloj(m,durP(m));render();pint();toast('2ª parte: reloj en '+mmss(durP(m)));return}};
 };
+// saves a named copy of a match with all its actions; the copy stays in Partidos and Informes
+function pedirGuardarComo(m){
+  const def=m.rival+' · '+(m.fecha||hoy())+' · copia '+new Date().toTimeString().slice(0,5);
+  $('sh').innerHTML=`<h2>Guardar como</h2><p class="note">Guarda una copia de este partido, con todas sus acciones, con el nombre que quieras. La copia sale en Partidos y en Informes, y no cambia aunque sigas apuntando o reinicies este partido.</p>
+  <form id="fgc" class="f2"><label>Nombre de la copia<input id="gcn" value="${esc(def)}" autocomplete="off"></label><button class="ora" style="align-self:end">Guardar</button></form><button class="skip" data-x>Cancelar</button>`;
+  abrir();
+  $('sh').onclick=ev=>{if(ev.target.closest('[data-x]'))cerrar()};
+  $('fgc').onsubmit=ev=>{ev.preventDefault();const nom=$('gcn').value.trim();if(!nom)return;
+    const c=clone(m);c.id=uid();c.rival=nom;c.reloj={acc:Math.floor(tiempoReloj(m)),ini:null};c.copiaDe=m.id;c.of=null;c.u=0;
+    S.partidos[c.id]=c;tocaP(c);
+    const evs=clone(eventos(m.id));const my=mio(c.id);my.ev=evs;my.del=[];tocaV(c.id);
+    cerrar();toast('Guardado como «'+nom+'» ('+evs.length+' acciones)')};
+}
 // empties a match: every action from every phone is hidden, clock, half and attacks back to the start
 function reiniciarPartido(m){const my=mio(m.id);const ids=eventos(m.id).map(e=>e.id);
   my.ev=[];my.del=[...new Set([...(my.del||[]),...ids])];tocaV(m.id);
@@ -554,7 +569,7 @@ function stats(evs){
   }
   return {pj,rv,T};
 }
-function listaRes(){const m=resM();return ambito==='uno'?(m?[m]:[]):partidosEq()}
+function listaRes(){const m=resM();return ambito==='uno'?(m?[m]:[]):partidosEq().filter(p=>!p.copiaDe)} // copies don't count twice in the season
 function renderRes(){
   const m=resM();const lista=listaRes();
   if(ambito==='todos')cargarTodos();
@@ -708,7 +723,7 @@ function renderEq(){
   <label class="lbl" style="display:block">Duración de cada parte (minutos)<input id="edur" type="number" inputmode="numeric" min="5" max="45" value="${esc(eq.dur||30)}"></label>
   <h3>Jugadores (${js.length})</h3><p class="note">Marca "Portero" en los porteros: así salen en las paradas.</p>
   ${js.map(j=>`<div class="prow" data-id="${esc(j.id)}"><input aria-label="Dorsal" inputmode="numeric" data-f="dorsal" value="${esc(j.dorsal)}"><input aria-label="Nombre" data-f="nombre" value="${esc(j.nombre)}"><label><input type="checkbox" data-f="portero" ${j.portero?'checked':''}>Portero</label><button data-rm aria-label="Quitar">✕</button></div>`).join('')}
-  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 17</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
+  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 18</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
   $('salir').onclick=salir;
   $('recargar').onclick=async()=>{$('diag').textContent='Cargando…';let ok=false;
     if(!sb){$('diag').textContent='No se ha cargado la conexión (supabase.js).';return}
