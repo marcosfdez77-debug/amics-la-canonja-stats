@@ -696,10 +696,10 @@ function stats(evs){
   }
   return {pj,rv,T};
 }
-// player rating (Marcos's scale): goal +1, steal +2, turnover -2, 2 min -2, drawn 2 min +2, assist +1, drawn 7 m +1,
+// player rating (Marcos's scale): 1x1 won +1 / lost -1, goal +1, steal +2, turnover -2, 2 min -2, drawn 2 min +2, assist +1, drawn 7 m +1,
 // shooting: >85% +2, 61-85% +1, 26-60% 0, <=25% -1 (no shots: nothing). Season = sum of each match.
 function efiPts(s){if(!s.t)return 0;const p=s.g*100/s.t;return p>85?2:p>60?1:p>25?0:-1}
-function valor(s){return s.g+2*s.rob-2*s.per-2*s.dos+2*s.p2+s.asi+s.p7+efiPts(s)}
+function valor(s){return s.g+2*s.rob-2*s.per-2*s.dos+2*s.p2+s.asi+s.p7+(s.d1g||0)-(s.d1p||0)+efiPts(s)}
 function valores(lista){const r={};for(const p of lista){const {pj}=stats(eventos(p.id));for(const [id,s] of Object.entries(pj))r[id]=(r[id]||0)+valor(s)}return r}
 const vfmt=v=>v>0?'+'+v:String(v);
 function listaRes(){const m=resM();return ambito==='uno'?(m?[m]:[]):partidosEq().filter(p=>!p.copiaDe)} // copies don't count twice in the season
@@ -729,7 +729,7 @@ function renderRes(){
   const filas=Object.entries(pj).sort((a,b)=>(vals[b[0]]||0)-(vals[a[0]]||0)||b[1].g-a[1].g||b[1].t-a[1].t);
   h+=`<h3>Jugadores</h3><div class="scroll"><table><thead><tr><th>Jugador</th><th>Valor.</th>${tem?'<th>PJ</th>':''}<th>Goles</th>${tem?'<th>Goles/PJ</th>':''}<th>Tiros</th><th>%</th><th>7m</th><th>Asist.</th><th>7m prov.</th><th>2' prov.</th><th>F. ataque prov.</th><th>1x1 G/P</th><th>Robos</th><th>Reb. (of.)</th><th>Pérd.</th><th>Am.</th><th>2'</th><th>Roja</th></tr></thead><tbody>`+
     filas.map(([id,s])=>`<tr><td>${esc(nomJ(id))}<div class="bar"><i style="width:${s.t?Math.round(s.g*100/s.t):0}%"></i></div></td><td class="val ${(vals[id]||0)>0?'pos':(vals[id]||0)<0?'neg':''}"><b>${vfmt(vals[id]||0)}</b></td>${tem?`<td>${pjs[id]||0}</td>`:''}<td>${s.g}</td>${tem?`<td>${pjs[id]?(s.g/pjs[id]).toFixed(1).replace('.',','):'–'}</td>`:''}<td>${s.t}</td><td>${pct(s.g,s.t)}</td><td>${s.g7}/${s.t7}</td><td>${s.asi}</td><td>${s.p7}</td><td>${s.p2}</td><td>${s.pfa}</td><td>${s.d1g}/${s.d1p}</td><td>${s.rob}</td><td>${s.reb}${s.rebo?' ('+s.rebo+')':''}</td><td>${s.per}</td><td>${s.ama}</td><td>${s.dos}</td><td>${s.roj}</td></tr>`).join('')+'</tbody></table></div>';
-  h+=`<p class="note">Valoración: gol +1, robo +2, pérdida −2, 2 min −2, provoca 2' +2, asistencia +1, provoca 7 m +1; eficiencia de tiro: más del 85% +2, del 61 al 85% +1, del 26 al 60% 0, 25% o menos −1.${tem?' En la temporada es la suma de cada partido.':''}</p>`;
+  h+=`<p class="note">Valoración: gol +1, robo +2, pérdida −2, 2 min −2, provoca 2' +2, asistencia +1, provoca 7 m +1, 1x1 ganado +1, 1x1 perdido −1; eficiencia de tiro: más del 85% +2, del 61 al 85% +1, del 26 al 60% 0, 25% o menos −1.${tem?' En la temporada es la suma de cada partido.':''}</p>`;
   if(!tem&&m)h+=tramosHTML(m,evs);
   const gk=Object.entries(T.gk);
   if(gk.length)h+=`<h3>Nuestros porteros</h3><div class="scroll"><table><thead><tr><th>Portero</th><th>Paradas</th><th>Tiros</th><th>%</th><th>7m parados</th></tr></thead><tbody>`+
