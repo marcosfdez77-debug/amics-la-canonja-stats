@@ -328,7 +328,7 @@ function renderLive(){
   if(!eq.jug.length)h+=`<button class="pl" data-go="equipo"><b>+</b><small>Añadir</small></button>`;
   h+=`</div><div class="lbl">Rival · ${esc(m.rival)}</div><div class="grid">`;
   h+=(m.rjug||[]).slice().sort((x,y)=>(+x.d||0)-(+y.d||0)).map(r=>`<button class="pl riv ${sel.j==='R'&&sel.rd===r.d?'on':''} ${ej['R'+r.d]?.desc?'desc':''}" data-r="${esc(r.d)}"><b>${esc(r.d)}</b><small>${esc(r.n?corto(r.n):'Rival')}</small>${exB(ej['R'+r.d])}</button>`).join('');
-  h+=`<button class="pl riv ${sel.j==='R'&&!sel.rd?'on':''}" data-r=""><b>R</b><small>Sin dorsal</small></button><button class="pl riv n" data-addr><b>+</b><small>Dorsal</small></button></div>`;
+  h+=`<button class="pl riv ${sel.j==='R'&&!sel.rd?'on':''}" data-r=""><b>R</b><small>Sin dorsal</small></button><button class="pl riv n" data-addr><b>+</b><small>Dorsal</small></button><button class="pl riv n" data-rconv><b>${(m.rjug||[]).length||'✓'}</b><small>Convocados</small></button></div>`;
   if(sel.j){
     const set=sel.j==='R'?R:A;
     h+=`<div class="lbl">2. ¿Qué ha hecho ${esc(nomJ(sel.j,sel.rd))}?</div>`;
@@ -359,6 +359,7 @@ $('live').addEventListener('click',ev=>{
   if(b.dataset.j){sel=sel.j===b.dataset.j?{j:null,rd:null}:{j:b.dataset.j,rd:null};renderLive();return}
   if('r' in b.dataset){const rd=b.dataset.r||null;sel=sel.j==='R'&&sel.rd===rd?{j:null,rd:null}:{j:'R',rd};renderLive();return}
   if('addr' in b.dataset){pedirDorsal();return}
+  if('rconv' in b.dataset){pedirConvRival(m);return}
   if('conv' in b.dataset){pedirConv();return}
   if('vid' in b.dataset){pedirVideo();return}
   if(b.dataset.gk){m.gk=b.dataset.gk;tocaP(m);renderLive();return}
@@ -411,7 +412,40 @@ function pedirConv(){
     if('todos' in b.dataset){m.conv=[];tocaP(m);cerrar();render();return}
     if('ok' in b.dataset){m.conv=[...c];if(m.gk&&!c.has(m.gk))m.gk=null;if(!m.gk)m.gk=porteros()[0]?.id||null;tocaP(m);cerrar();render();toast(c.size+' convocados guardados')}};
 }
-function recordarDorsal(m,d,n){if(!m.rteam||!n)return;const k='rival-'+m.rteam;const r=S.equipos[k]??={nombre:m.rival,jug:[],u:0};
+const slugR=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const claveRival=m=>m.rteam?'rival-'+m.rteam:'rival-n-'+slugR(m.rival);
+// rival call-up: picked from the official squad + dorsales from the actas + the ones typed by hand; the last one is remembered per rival
+function pedirConvRival(m){
+  const k=claveRival(m),mem=S.equipos[k]||{};
+  const lista=new Map();const add=(n,d)=>{const key=n?'n:'+n:'d:'+d;const o=lista.get(key)||{n:n||'',d:''};if(d)o.d=String(d);lista.set(key,o)};
+  for(const j of plantillaRival(m))add(j.n,'');for(const j of dorsalesRival(m))add(j.n,j.d);for(const j of mem.jug||[])add(j.n,j.d);for(const r of m.rjug||[])add(r.n,r.d);
+  const elegidos=new Set(((m.rjug||[]).length?m.rjug:(mem.conv||[])).map(r=>r.n?'n:'+r.n:'d:'+r.d));
+  const filas=[...lista.entries()].sort((a,b)=>(+a[1].d||999)-(+b[1].d||999)||a[1].n.localeCompare(b[1].n));
+  const pint=()=>{
+    $('sh').innerHTML=`<h2>Convocados · ${esc(m.rival)}</h2><p class="note">Marca los jugadores del rival que juegan hoy y comprueba su dorsal. Se guarda para este partido y se recuerda para la próxima vez que juguemos contra ellos.</p>
+    ${mem.conv&&mem.conv.length?`<button class="skip" data-ult>Usar la última convocatoria (${mem.conv.length} jugadores${mem.convF?', '+esc(mem.convF):''})</button>`:''}
+    <div class="rconv">${filas.map(([key,j],i)=>`<div class="rcf"><input type="checkbox" data-i="${i}" aria-label="Convocado" ${elegidos.has(key)?'checked':''}><input class="rcd" data-d="${i}" inputmode="numeric" placeholder="Nº" aria-label="Dorsal" value="${esc(j.d)}"><span data-t="${i}">${esc(j.n||'Sin nombre')}</span></div>`).join('')||'<p class="hint">Aún no hay jugadores de este rival. Añádelos abajo.</p>'}</div>
+    <form id="frc" class="f2" style="margin-top:10px"><label>Dorsal<input id="rcd" inputmode="numeric" autocomplete="off"></label><label>Nombre (opcional)<input id="rcn" autocomplete="off"></label><button style="align-self:end">Añadir</button></form>
+    <p style="font-weight:700;margin:10px 0 0" id="rcnum"></p>
+    <button class="skip ora" data-ok>Guardar convocatoria</button><button class="skip" data-x>Cancelar</button>`;
+    const cuenta=()=>{$('rcnum').textContent=$('sh').querySelectorAll('[data-i]:checked').length+' convocados'};cuenta();
+    $('sh').onchange=ev=>{const d=ev.target.dataset.d;if(d!=null){filas[d][1].d=ev.target.value.trim();if(filas[d][1].d)$('sh').querySelector(`[data-i="${d}"]`).checked=true}cuenta()};
+    $('frc').onsubmit=ev=>{ev.preventDefault();const d=$('rcd').value.trim(),n=$('rcn').value.trim();if(!d)return;guardaMarcas();const key=n?'n:'+n:'d:'+d;filas.push([key,{n,d}]);elegidos.add(key);pint()};
+  };
+  const guardaMarcas=()=>{elegidos.clear();$('sh').querySelectorAll('[data-i]').forEach(c=>{if(c.checked)elegidos.add(filas[c.dataset.i][0])})};
+  pint();abrir();
+  $('sh').onclick=ev=>{const t=ev.target.closest('[data-t]');if(t){const c=$('sh').querySelector(`[data-i="${t.dataset.t}"]`);c.checked=!c.checked;$('rcnum').textContent=$('sh').querySelectorAll('[data-i]:checked').length+' convocados';return}
+    const b=ev.target.closest('button');if(!b)return;
+    if('x' in b.dataset){cerrar();return}
+    if('ult' in b.dataset){elegidos.clear();for(const r of mem.conv){const key=r.n?'n:'+r.n:'d:'+r.d;if(!filas.some(f=>f[0]===key))filas.push([key,{n:r.n||'',d:r.d||''}]);else if(r.d){const f=filas.find(f=>f[0]===key);if(!f[1].d)f[1].d=r.d}elegidos.add(key)}pint();return}
+    if('ok' in b.dataset){guardaMarcas();const sel=filas.filter(f=>elegidos.has(f[0])).map(f=>({d:String(f[1].d||'').trim(),n:f[1].n}));
+      const sin=sel.filter(r=>!r.d);if(sin.length){toast('Falta el dorsal de '+sin.map(r=>r.n).join(', '));return}
+      const vistos=new Set();m.rjug=sel.filter(r=>!vistos.has(r.d)&&vistos.add(r.d));tocaP(m);
+      const r=S.equipos[k]??={nombre:m.rival,jug:[],u:0};r.conv=m.rjug.map(x=>({d:x.d,n:x.n}));r.convF=(m.fecha||hoy()).split('-').reverse().slice(0,2).join('/');
+      for(const x of m.rjug)if(x.n){r.jug=(r.jug||[]).filter(j=>j.n!==x.n&&j.d!==x.d);r.jug.push({n:x.n,d:x.d})}
+      r.u=Date.now();guardar('e:'+k);cerrar();render();toast(m.rjug.length+' convocados del rival guardados')}};
+}
+function recordarDorsal(m,d,n){if(!n)return;const k=claveRival(m);const r=S.equipos[k]??={nombre:m.rival,jug:[],u:0};
   r.jug=(r.jug||[]).filter(j=>j.n!==n&&j.d!==d);r.jug.push({n,d});r.u=Date.now();guardar('e:'+k)}
 const dorsalesRival=m=>{if(!m||!m.rteam)return [];const of=((S.of||{})['dorsales:'+m.rteam]?.jug||[]).map(j=>({n:j.n,d:String(j.d)}));const man=S.equipos['rival-'+m.rteam]?.jug||[];
   const r=new Map();for(const j of of)r.set(j.n,j);for(const j of man)r.set(j.n,j);const usados=new Map();for(const j of r.values())usados.set(j.d,j);return [...usados.values()]};
@@ -723,7 +757,7 @@ function renderEq(){
   <label class="lbl" style="display:block">Duración de cada parte (minutos)<input id="edur" type="number" inputmode="numeric" min="5" max="45" value="${esc(eq.dur||30)}"></label>
   <h3>Jugadores (${js.length})</h3><p class="note">Marca "Portero" en los porteros: así salen en las paradas.</p>
   ${js.map(j=>`<div class="prow" data-id="${esc(j.id)}"><input aria-label="Dorsal" inputmode="numeric" data-f="dorsal" value="${esc(j.dorsal)}"><input aria-label="Nombre" data-f="nombre" value="${esc(j.nombre)}"><label><input type="checkbox" data-f="portero" ${j.portero?'checked':''}>Portero</label><button data-rm aria-label="Quitar">✕</button></div>`).join('')}
-  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 18</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
+  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 19</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
   $('salir').onclick=salir;
   $('recargar').onclick=async()=>{$('diag').textContent='Cargando…';let ok=false;
     if(!sb){$('diag').textContent='No se ha cargado la conexión (supabase.js).';return}
@@ -786,7 +820,7 @@ $('liga').addEventListener('click',async e=>{const b=e.target.closest('button');
   if(b.dataset.of){prepararOficial(b.dataset.of)}
 });
 function prepararOficial(pid){{const t=torneoEq();const p=t&&t.partidos.find(x=>String(x.id)===String(pid));if(!p)return;const id='of'+p.id;const casa=esAmics(p.l.n);let m=S.partidos[id];
-    if(!m||m.borrado){m={id,eq:S.eq,rival:(casa?p.v:p.l).n.trim(),fecha:String(p.fecha||'').slice(0,10)||hoy(),hora:String(p.fecha||'').slice(11,16),casa,reloj:{acc:0,ini:null},parte:1,gk:null,rjug:[],conv:[],of:p.id,rteam:(casa?p.v:p.l).id,rescudo:escudoUrl((casa?p.v:p.l).e),u:0};S.partidos[id]=m;m.gk=porteros()[0]?.id||null;m.rjug=dorsalesRival(m).map(j=>({d:j.d,n:j.n}))}
+    if(!m||m.borrado){m={id,eq:S.eq,rival:(casa?p.v:p.l).n.trim(),fecha:String(p.fecha||'').slice(0,10)||hoy(),hora:String(p.fecha||'').slice(11,16),casa,reloj:{acc:0,ini:null},parte:1,gk:null,rjug:[],conv:[],of:p.id,rteam:(casa?p.v:p.l).id,rescudo:escudoUrl((casa?p.v:p.l).e),u:0};S.partidos[id]=m;m.gk=porteros()[0]?.id||null;{const mem=S.equipos['rival-'+m.rteam];m.rjug=mem&&mem.conv&&mem.conv.length?clone(mem.conv):dorsalesRival(m).map(j=>({d:j.d,n:j.n}))}}
     else{m.rteam=(casa?p.v:p.l).id;m.rescudo=escudoUrl((casa?p.v:p.l).e);m.fecha=String(p.fecha||'').slice(0,10)||m.fecha}
     S.actual[S.eq]=id;tocaP(m);ver('partido');if(!(m.conv||[]).length&&equipo().jug.length)pedirConv()}
 }
