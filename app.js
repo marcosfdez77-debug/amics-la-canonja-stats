@@ -739,7 +739,7 @@ function renderRes(){
   ${mapaG(T.gkz,'Nuestro portero (paradas / tiros)',c=>`<button tabindex="-1" style="background:rgba(${c.t&&c.p/c.t<.3?'215,38,61':'10,79,163'},${c.t?.15+.5*(c.t-c.p)/c.t:0})"><b>${c.p}/${c.t}</b>${c.t?pct(c.p,c.t):''}</button>`)}</div>`;
   if(ambito==='uno'){let a=0,b=0;
     h+=`<h3>Cronología</h3><ul class="log">`+evs.map(e=>{if(e.a==='gol')a++;if(e.a==='rgol')b++;return `<li><span class="m">${mmss(e.t)}</span><span class="tx">${esc(nomJ(e.j,e.rd))} · ${esc(ALL[e.a]?.t||'')}${e.cz?' · '+esc(CZN[e.cz]):''}${esc(extra(e,evs))}</span><span class="s">${a}-${b}</span>${e.vt!=null&&m.video?`<button data-vt="${e.vt}" aria-label="Ver en el vídeo">▶</button>`:''}</li>`}).join('')+'</ul>';}
-  h+=`<h3>Compartir</h3><div class="row"><button class="pri" id="csvst">Excel de estadísticas</button><button id="csv">Excel jugada a jugada</button><button id="cp">Copiar resumen</button><a class="chip" style="background:#25d366;color:#fff;padding:12px 16px;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(texto(lista,pj,T))}" target="_blank" rel="noopener">Enviar por WhatsApp</a></div>`;
+  h+=`<h3>Compartir</h3><div class="row"><button class="ora" id="pdfrep">PDF del informe (imprimir o enviar)</button><button class="pri" id="csvst">Excel de estadísticas</button><button id="csv">Excel jugada a jugada</button><button id="cp">Copiar resumen</button><a class="chip" style="background:#25d366;color:#fff;padding:12px 16px;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(texto(lista,pj,T))}" target="_blank" rel="noopener">Enviar por WhatsApp</a></div>`;
   $('res').innerHTML=h;
 }
 // matches played: called up, or with any action of the player
@@ -805,6 +805,7 @@ $('res').addEventListener('click',async ev=>{
   const b=ev.target.closest('button');if(!b)return;
   if(b.dataset.vt){vidIr(+b.dataset.vt-5);return}
   const m=resM();const lista=listaRes();
+  if(b.id==='pdfrep'){imprimirInforme();return}
   if(b.id==='csv'||b.id==='csvst'){const data=b.id==='csv'?csv(lista):csvStats(lista);const name=(ambito==='uno'&&m?EQ[S.eq]+'_'+m.rival.replace(/[^\wÀ-ÿ]+/g,'_')+'_'+m.fecha:'temporada_'+EQ[S.eq])+(b.id==='csv'?'_jugadas':'_estadisticas')+'.csv';
     try{const url=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)}
     catch(e){try{await navigator.clipboard.writeText(data);toast('No se pudo descargar: copiado al portapapeles')}catch(_){toast('No se pudo descargar en este navegador')}}}
@@ -977,6 +978,14 @@ function render(){escucharEv();renderLive();tick();if(vista==='resumen')renderRe
 let tt;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2200)}
 render();
 entrar();
+// report as PDF: copy the report into a print-only area and open the print dialog (on iPhone: Share -> Save to Files / WhatsApp)
+function imprimirInforme(){let a=document.getElementById('printarea');if(!a){a=document.createElement('div');a.id='printarea';document.body.appendChild(a)}
+  const res=$('res').cloneNode(true);res.removeAttribute('id');res.querySelectorAll('select,button:not([tabindex="-1"]),a.chip,input,label.lbl,video,iframe,.note').forEach(x=>x.remove());
+  res.querySelectorAll('h3').forEach(h=>{if(h.textContent.trim()==='Compartir'){h.nextElementSibling?.remove();h.remove()}});
+  res.querySelectorAll('h2').forEach(h=>{if(/^Informes/.test(h.textContent))h.remove()});
+  const d=new Date();a.innerHTML=`<div class="phead"><img src="escudo.png" alt=""><div><b>Amics La Canonja · ${EQ[S.eq]}</b><br><small>Informe generado el ${d.toLocaleDateString('es-ES')} a las ${d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</small></div></div>`;
+  a.appendChild(res);const t=document.title;const m=resM();document.title='Informe_'+EQ[S.eq]+(ambito==='uno'&&m?'_'+m.rival.replace(/[^\wÀ-ÿ]+/g,'_')+'_'+m.fecha:'_temporada');
+  setTimeout(()=>{window.print();setTimeout(()=>{document.title=t},1000)},300)}
 // ---------- app updates: detect a new version and reload ----------
 const VER=(document.querySelector('script[src*="app.js"]')?.src.match(/v=(\w+)/)||[])[1]||'?';
 async function verRemota(){const r=await fetch('./index.html?nc='+Date.now(),{cache:'no-store'});const t=await r.text();return (t.match(/app\.js\?v=(\w+)/)||[])[1]||null}
