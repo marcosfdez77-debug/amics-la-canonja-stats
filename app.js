@@ -346,6 +346,7 @@ function renderLive(){
 const exB=o=>o?(o.desc?'<i class="ex d">DESC</i>':o.dos?`<i class="ex">2'×${o.dos}</i>`:''):'';
 // extra details of an action: assist, who drew the 7 m / the exclusion, disqualification
 function extra(e,evs){let t='';
+  if(e.man)t+=' · añadida después';
   if((e.a==='rpar'||e.a==='rgol')&&e.gk)t+=' · portero '+nomJ(e.gk);
   if((e.a==='par'||e.a==='gol')&&e.rgk)t+=' · portero rival #'+e.rgk;
   if((e.a==='reb'||e.a==='rreb')&&e.ro!=null)t+=e.ro?' · ofensivo':' · defensivo';
@@ -748,7 +749,7 @@ function renderRes(){
   ${mapaG(T.gkz,'Nuestro portero (paradas / tiros)',c=>`<button tabindex="-1" style="background:rgba(${c.t&&c.p/c.t<.3?'215,38,61':'10,79,163'},${c.t?.15+.5*(c.t-c.p)/c.t:0})"><b>${c.p}/${c.t}</b>${c.t?pct(c.p,c.t):''}</button>`)}</div>`;
   if(ambito==='uno'){let a=0,b=0;
     h+=`<h3>Cronología</h3><ul class="log">`+evs.map(e=>{if(e.a==='gol')a++;if(e.a==='rgol')b++;return `<li><span class="m">${mmss(e.t)}</span><span class="tx">${esc(nomJ(e.j,e.rd))} · ${esc(ALL[e.a]?.t||'')}${e.cz?' · '+esc(CZN[e.cz]):''}${esc(extra(e,evs))}</span><span class="s">${a}-${b}</span>${e.vt!=null&&m.video?`<button data-vt="${e.vt}" aria-label="Ver en el vídeo">▶</button>`:''}</li>`}).join('')+'</ul>';}
-  h+=`<h3>Compartir</h3><div class="row">${ambito==='uno'?'<button class="ora" id="pdfjug">Informe para jugadores (PDF)</button>':''}<button class="ora" id="pdfrep">PDF del informe (enviar o guardar)</button><button class="pri" id="csvst">Excel de estadísticas</button><button id="csv">Excel jugada a jugada</button><button id="cp">Copiar resumen</button><a class="chip" style="background:#25d366;color:#fff;padding:12px 16px;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(texto(lista,pj,T))}" target="_blank" rel="noopener">Enviar por WhatsApp</a></div>`;
+  h+=`<h3>Compartir</h3><div class="row">${ambito==='uno'?'<button class="ora" id="pdfjug">Informe para jugadores (PDF)</button><button id="addact">Añadir acciones a este partido</button>':''}<button class="ora" id="pdfrep">PDF del informe (enviar o guardar)</button><button class="pri" id="csvst">Excel de estadísticas</button><button id="csv">Excel jugada a jugada</button><button id="cp">Copiar resumen</button><a class="chip" style="background:#25d366;color:#fff;padding:12px 16px;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(texto(lista,pj,T))}" target="_blank" rel="noopener">Enviar por WhatsApp</a></div>`;
   $('res').innerHTML=h;
 }
 // matches played: called up, or with any action of the player
@@ -816,6 +817,7 @@ $('res').addEventListener('click',async ev=>{
   const m=resM();const lista=listaRes();
   if(b.id==='pdfrep'){pdfInforme();return}
   if(b.id==='pdfjug'){pdfJugadores();return}
+  if(b.id==='addact'){sumarAcciones(m);return}
   if(b.id==='csv'||b.id==='csvst'){const data=b.id==='csv'?csv(lista):csvStats(lista);const name=(ambito==='uno'&&m?EQ[S.eq]+'_'+m.rival.replace(/[^\wÀ-ÿ]+/g,'_')+'_'+m.fecha:'temporada_'+EQ[S.eq])+(b.id==='csv'?'_jugadas':'_estadisticas')+'.csv';
     try{const url=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)}
     catch(e){try{await navigator.clipboard.writeText(data);toast('No se pudo descargar: copiado al portapapeles')}catch(_){toast('No se pudo descargar en este navegador')}}}
@@ -1080,6 +1082,25 @@ function informeJugadoresHTML(m){const D=ijDatos(m),{pj,rv,T,tr,P,cnt,sum,ps,val
    rf.map(([d,r])=>`<tr><td class="d">${d==='?'?'–':esc(d)}</td><td class="l">${esc(d==='?'?'Sin dorsal':rn(d)?nomCorto2(rn(d)):'')}</td><td><b>${r.g}</b></td><td>${r.t}</td><td>${pcr(r.g,r.t)}</td><td>${r.g7}</td><td>${r.reb}</td><td>${r.d1g}</td><td>${r.d1p}</td><td>${r.pfa}</td><td>${r.per}</td><td>${r.dos}</td></tr>`).join('')+'</tbody></table></div>';
   h+=foot(3)+`</div>`;
   return h}
+// add actions to a match already played (assists, steals…): no shots, so the score and the timeline stay as they were
+function sumarAcciones(m){if(!m)return;const eq=equipo();const conv=m.conv&&m.conv.length?new Set(m.conv):null;
+  const js=eq.jug.filter(j=>!conv||conv.has(j.id)).sort((a,b)=>(+a.dorsal||0)-(+b.dorsal||0));
+  const AC=[['asi','Asistencia'],['rob','Robo'],['reb','Rebote'],['per','Pérdida'],['d1g','1x1 ganado'],['d1p','1x1 perdido'],['p7m','Provoca 7 m'],['p2m',"Provoca 2'"],['pfa','Provoca falta en ataque']];
+  let jsel=null,asel='asi',n=1;
+  const pint=()=>{$('sh').innerHTML=`<h2>Añadir acciones · ${esc(m.rival)}</h2><p class="note">Para lo que no se apuntó en directo. Se suma a la estadística del partido sin cambiar el marcador.</p>
+    <div class="lbl">1. Jugador</div><div class="grid">${js.map(j=>`<button class="pl ${j.portero?'gk':''} ${jsel===j.id?'on':''}" data-sj="${esc(j.id)}"><b>${esc(j.dorsal)}</b><small>${esc(corto(j.nombre))}</small></button>`).join('')}</div>
+    <div class="lbl">2. Acción</div><div class="acts">${AC.map(([k,t])=>`<button class="ac ${asel===k?'b':''}" data-sa="${k}">${t}</button>`).join('')}</div>
+    <div class="lbl">3. Cuántas</div><div class="row" style="align-items:center;gap:12px"><button data-n="-1" style="min-width:52px">−</button><b style="font-size:28px;min-width:40px;text-align:center">${n}</b><button data-n="1" style="min-width:52px">+</button></div>
+    <button class="skip ora" data-ok ${jsel?'':'disabled'}>${jsel?`Añadir ${n} × ${AC.find(a=>a[0]===asel)[1]} a ${esc(nomJ(jsel))}`:'Elige un jugador'}</button><button class="skip" data-x>Cerrar</button>`};
+  pint();abrir();
+  $('sh').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;
+    if('x' in b.dataset){cerrar();render();return}
+    if(b.dataset.sj){jsel=b.dataset.sj;pint();return}if(b.dataset.sa){asel=b.dataset.sa;pint();return}
+    if(b.dataset.n){n=Math.max(1,Math.min(30,n+(+b.dataset.n)));pint();return}
+    if('ok' in b.dataset&&jsel){const evs=eventos(m.id);const t=Math.floor(finPartido(m,evs));const my=mio(m.id);
+      for(let i=0;i<n;i++)my.ev.push({id:uid(),t,c:Date.now()+i,p:2,vt:null,j:jsel,rd:null,a:asel,cz:null,gz:null,gk:null,man:1});
+      tocaV(m.id);toast(`Añadido: ${n} × ${AC.find(a=>a[0]===asel)[1]} · ${nomJ(jsel)}`);n=1;pint()}};
+}
 const nomCompleto=id=>{const j=jugador(id);return j?nomCorto2(j.nombre):'?'};
 const nomCorto2=n=>{const w=String(n||'').trim().split(/\s+/);return w.length>=3?w[0]+' '+w[w.length-2]:String(n||'')};
 async function pdfJugadores(){const m=resM();if(ambito!=='uno'||!m){toast('Elige primero un partido');return}
