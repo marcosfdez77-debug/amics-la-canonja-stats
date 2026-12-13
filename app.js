@@ -509,6 +509,9 @@ function normVoz(t){
 function entenderVoz(texto,m){
   let s=normVoz(texto);const r={};
   if(/ TM /.test(s))return {ok:true,tm:/ (rival|contrario|ellos) /.test(s)};
+  // possession: who attacks now
+  if(/^ (atacamos|ataque nuestro|ataque nuestra|nuestro ataque|ataquem|ataquen nosaltres|atac nostre|ataca amics) $/.test(s))return {ok:true,pos:'A'};
+  if(/^ (defendemos|ataque rival|ataca el rival|ataca rival|ataque del rival|defensa|defensamos|defensem|ataca el contrari|atac rival) $/.test(s))return {ok:true,pos:'R'};
   const take=(re)=>{const x=s.match(re);if(!x)return null;s=s.replace(x[0],' ');return x};
   // modifiers with their numbers
   let x=take(/ (asistencia|assistencia|asiste|asistida|pase) (del |de |el |de la |pel |per |por )?(\d+) /);if(x)r.as=x[3];
@@ -539,11 +542,11 @@ function entenderVoz(texto,m){
     if(r.prov&&e.cz==='7m'&&def.tiro){e.p7=nuestro(r.prov);if(!e.p7)return {ok:false,err:'No encuentro el dorsal '+r.prov+' que provocó el 7 m'}}}
   return {ok:true,e,nuevoRival};
 }
-function descVoz(r){if(!r.e)return r.tm?'Tiempo muerto rival':'Tiempo muerto nuestro';const e=r.e;
+function descVoz(r){if(r.pos)return r.pos==='A'?'Empieza nuestro ataque':'Empieza el ataque rival';if(!r.e)return r.tm?'Tiempo muerto rival':'Tiempo muerto nuestro';const e=r.e;
   return nomJ(e.j,e.rd)+(r.nuevoRival?' (nuevo)':'')+' · '+ALL[e.a].t+(e.cz?' · '+CZN[e.cz]:'')+(e.gz!=null?' · '+GZ[e.gz]:'')+(e.gk&&ALL[e.a].gk?' · portero '+nomJ(e.gk):'')+extra(e)}
 let vozPend=null,vozMsg='',escuchando=false,recog=null;
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const EJV=['7 gol lateral izquierdo arriba derecha','9 gol contraataque asistencia del 5','11 gol 7 metros abajo izquierda provoca el 4','12 pérdida','3 robo','8 dos minutos','rival 10 gol extremo derecho','parada del 1 rival 8 lejano','rival 5 dos minutos provoca el 7','tiempo muerto','tiempo muerto rival'];
+const EJV=['7 gol lateral izquierdo arriba derecha','9 gol contraataque asistencia del 5','11 gol 7 metros abajo izquierda provoca el 4','12 pérdida','3 robo','8 dos minutos','rival 10 gol extremo derecho','parada del 1 rival 8 lejano','rival 5 dos minutos provoca el 7','tiempo muerto','tiempo muerto rival','atacamos','defendemos'];
 function vozHTML(m){
   let h=`<div class="voz">`;
   h+=SR?`<button class="mic ${escuchando?'on':''}" data-mic>${escuchando?'Escuchando… habla ahora':'🎤 Toca y habla'}</button>`:`<p class="note">Este navegador no deja usar el micrófono desde la app. Usa la casilla de abajo con el micrófono del teclado.</p>`;
@@ -552,13 +555,14 @@ function vozHTML(m){
   if(vozMsg)h+=`<p class="verr">${esc(vozMsg)}</p>`;
   if(vozPend)h+=`<div class="vprev"><div class="note">He entendido («${esc(vozPend.txt)}»):</div><b>${esc(descVoz(vozPend))}</b><div class="row" style="margin-top:8px"><button class="ora" data-vok>Apuntar</button><button data-vno>Descartar</button></div></div>`;
   h+=`<details class="qd"><summary>Qué decir</summary><p class="note">Primero el dorsal, luego la acción y, si quieres, la zona y la portería. Para el rival, empieza con «rival». Entiende números en palabra y algunas palabras en catalán.</p><ul>${EJV.map(t=>`<li>«${esc(t)}»</li>`).join('')}</ul>
-  <p class="note">Acciones: gol, parada (o tiro parado), fuera, poste, pérdida, robo, amarilla, dos minutos, roja, tiempo muerto. Zonas: extremo, lateral (izquierdo/derecho), central, pivote, 7 metros, lejano, contraataque. Portería: arriba, medio o abajo + izquierda, centro o derecha.</p></details></div>`;
+  <p class="note">Acciones: gol, parada (o tiro parado), fuera, poste, pérdida, robo, amarilla, dos minutos, roja, tiempo muerto. Ataques: «atacamos» o «defendemos». Zonas: extremo, lateral (izquierdo/derecho), central, pivote, 7 metros, lejano, contraataque. Portería: arriba, medio o abajo + izquierda, centro o derecha.</p></details></div>`;
   return h}
 function vozProcesar(txt){const m=cur();if(!m)return;txt=String(txt||'').trim();if(!txt)return;
   const r=entenderVoz(txt,m);vozMsg='';vozPend=null;
   if(!r.ok){vozMsg='«'+txt+'»: '+r.err;renderLive();vibrar(200);return}
   r.txt=txt;if(S.vozDirecto)vozApuntar(r);else{vozPend=r;renderLive()}}
 function vozApuntar(r){const m=cur();if(!m)return;vozPend=null;vozMsg='';
+  if(r.pos){if(cambiarPos(m,r.pos,tiempo(m)))toast(descVoz(r));tick();renderLive();return}
   if(r.tm!=null&&!r.e){tiempoMuerto(r.tm,tiempoVideo(m));renderLive();return}
   if(r.nuevoRival&&!(m.rjug||[]).some(q=>q.d===r.nuevoRival.d)){m.rjug=(m.rjug||[]).concat([r.nuevoRival]);tocaP(m)}
   anotar(r.e)}
@@ -757,7 +761,7 @@ function renderEq(){
   <label class="lbl" style="display:block">Duración de cada parte (minutos)<input id="edur" type="number" inputmode="numeric" min="5" max="45" value="${esc(eq.dur||30)}"></label>
   <h3>Jugadores (${js.length})</h3><p class="note">Marca "Portero" en los porteros: así salen en las paradas.</p>
   ${js.map(j=>`<div class="prow" data-id="${esc(j.id)}"><input aria-label="Dorsal" inputmode="numeric" data-f="dorsal" value="${esc(j.dorsal)}"><input aria-label="Nombre" data-f="nombre" value="${esc(j.nombre)}"><label><input type="checkbox" data-f="portero" ${j.portero?'checked':''}>Portero</label><button data-rm aria-label="Quitar">✕</button></div>`).join('')}
-  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 19</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
+  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 20</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
   $('salir').onclick=salir;
   $('recargar').onclick=async()=>{$('diag').textContent='Cargando…';let ok=false;
     if(!sb){$('diag').textContent='No se ha cargado la conexión (supabase.js).';return}
