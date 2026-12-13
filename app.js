@@ -5,7 +5,8 @@ const CZN=Object.fromEntries(CZ);
 const GZ=['Arriba izq.','Arriba centro','Arriba der.','Medio izq.','Medio centro','Medio der.','Abajo izq.','Abajo centro','Abajo der.'];
 const A={gol:{t:'Gol',c:'g',tiro:1,gz:1},par:{t:'Tiro parado',c:'b',tiro:1,gz:1},fue:{t:'Fuera / poste',c:'',tiro:1},
  rob:{t:'Robo',c:''},per:{t:'Pérdida',c:''},
- ama:{t:'Amarilla',c:'y'},dos:{t:'2 minutos',c:'x'},roj:{t:'Roja',c:'x'}};
+ ama:{t:'Amarilla',c:'y'},dos:{t:'2 minutos',c:'x'},roj:{t:'Roja',c:'x'},
+ p7m:{t:'Provoca 7 m',c:'p'},p2m:{t:"Provoca 2'",c:'p'}};
 const R={rgol:{t:'Gol rival',c:'x',tiro:1,gz:1,gk:1},rpar:{t:'Parada nuestra',c:'g',tiro:1,gz:1,gk:1},rfue:{t:'Fuera / poste',c:'',tiro:1},
  rper:{t:'Pérdida rival',c:''},rama:{t:'Amarilla rival',c:'y'},rdos:{t:'2 min rival',c:'y'},rroj:{t:'Roja rival',c:'x'}};
 // asi: old loose assist button (kept so old matches still read); tm/rtm: time-outs
@@ -514,6 +515,10 @@ function entenderVoz(texto,m){
   if(/^ (defendemos|ataque rival|ataca el rival|ataca rival|ataque del rival|defensa|defensamos|defensem|ataca el contrari|atac rival) $/.test(s))return {ok:true,pos:'R'};
   const take=(re)=>{const x=s.match(re);if(!x)return null;s=s.replace(x[0],' ');return x};
   // modifiers with their numbers
+  let forzado=null;
+  {const pv='(provoca|provocado|provocada|provocat|provoco|forza|forzado|saca|treu)';
+   if(new RegExp(' '+pv+' (un |el |una |la )?Z7M ').test(s)){forzado='p7m';s=s.replace(new RegExp(' '+pv+' (un |el |una |la )?Z7M '),' ')}
+   else if(new RegExp(' '+pv+' (un |el |una |la |los )?EXCL ').test(s)){forzado='p2m';s=s.replace(new RegExp(' '+pv+' (un |el |una |la |los )?EXCL '),' ')}}
   let x=take(/ (asistencia|assistencia|asiste|asistida|pase) (del |de |el |de la |pel |per |por )?(\d+) /);if(x)r.as=x[3];
   x=take(/ (provoca|provocado|provocada|provocat|provocada por|provocado por|lo provoca|la provoca|forzado por) (por |el |del |de |pel |per |per el )?(\d+) /);if(x)r.prov=x[3];
   x=take(/ (paradas?|aturada|atura) (del |de |el |de nuestro |del portero )(\d+) /);if(x){r.gk=x[3];r.parGk=1;s=' parada '+s}
@@ -524,7 +529,7 @@ function entenderVoz(texto,m){
   x=s.match(/ (arriba|alto|alta|dalt|escuadra|medio|media|mig|mitja|abajo|bajo|baja|baix|raso) (a la |al )?(izquierda|izquierdo|esquerra|esquerre|centro|centre|medio|mig|derecha|derecho|dreta|dret) /);
   if(x){r.gz=V[x[1]]*3+H[x[3]];s=s.replace(x[0],' ')}
   for(const [re,z] of ZV)if(re.test(s)){r.cz=z;s=s.replace(re,' ');break}
-  let a=null;for(const [re,o,rv] of ACC)if(re.test(s)){a=riv?rv:o;if(o==='par'&&riv)a='rpar';break}
+  let a=forzado&&!riv?forzado:null;if(!a)for(const [re,o,rv] of ACC)if(re.test(s)){a=riv?rv:o;if(o==='par'&&riv)a='rpar';break}
   if(!a)return {ok:false,err:riv&&/ (robo|roba|recupera)/.test(s)?'Los robos del rival no se apuntan: apunta una pérdida nuestra.':'No he entendido la acción (gol, parada, fuera, pérdida, robo, amarilla, dos minutos, roja…)'};
   const nums=(s.match(/\b\d+\b/g)||[]);
   const tv=tiempoVideo(m);const def=ALL[a];
@@ -592,6 +597,7 @@ function stats(evs){
     if(e.p7)(pj[e.p7]??=nuevo()).p7++;
     if(e.pr&&(e.a==='rdos'||e.a==='rroj'))(pj[e.pr]??=nuevo()).p2++;
     if(e.j!=='R'){const s=pj[e.j]??=nuevo();
+      if(e.a==='p7m')s.p7++;if(e.a==='p2m')s.p2++;
       if(d.tiro){s.t++;T.t++;if(e.cz==='7m')s.t7++;const c=T.cz[e.cz||'?']??=z();c.t++;if(e.gz!=null)T.gz[e.gz].t++;
         if(e.a==='gol'){s.g++;T.g++;c.g++;if(e.cz==='7m')s.g7++;if(e.gz!=null)T.gz[e.gz].g++}}
       else if(e.a in s)s[e.a]++;
@@ -761,7 +767,7 @@ function renderEq(){
   <label class="lbl" style="display:block">Duración de cada parte (minutos)<input id="edur" type="number" inputmode="numeric" min="5" max="45" value="${esc(eq.dur||30)}"></label>
   <h3>Jugadores (${js.length})</h3><p class="note">Marca "Portero" en los porteros: así salen en las paradas.</p>
   ${js.map(j=>`<div class="prow" data-id="${esc(j.id)}"><input aria-label="Dorsal" inputmode="numeric" data-f="dorsal" value="${esc(j.dorsal)}"><input aria-label="Nombre" data-f="nombre" value="${esc(j.nombre)}"><label><input type="checkbox" data-f="portero" ${j.portero?'checked':''}>Portero</label><button data-rm aria-label="Quitar">✕</button></div>`).join('')}
-  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 20</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
+  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 21</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
   $('salir').onclick=salir;
   $('recargar').onclick=async()=>{$('diag').textContent='Cargando…';let ok=false;
     if(!sb){$('diag').textContent='No se ha cargado la conexión (supabase.js).';return}
