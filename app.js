@@ -316,6 +316,8 @@ function renderLive(){
   $('gA').textContent=L?b:a;$('gB').textContent=L?a:b;
   $('half').textContent=(m?.parte||1)+'ª parte';
   const modo=`<div class="seg modo" id="modo"><button data-modo="manual" class="${S.modo!=='voz'?'on':''}">Manual</button><button data-modo="voz" class="${S.modo==='voz'?'on':''}">Por voz</button></div>`;
+  // fixed goalkeeper selector: every save and goal conceded goes to the one marked
+  {const gks=m?porteros():[];if(m&&gks.length&&!gks.some(g=>g.id===m.gk)){m.gk=gks[0].id;tocaP(m)}$('gkbar').hidden=!gks.length;$('gkbar').innerHTML=gks.length?`<span>Portero en pista</span>${gks.map(g=>`<button data-gk="${esc(g.id)}" class="${m.gk===g.id?'on':''}"><b>${esc(g.dorsal)}</b> ${esc(corto(g.nombre))}</button>`).join('')}`:''}
   if(m){const tmb=riv=>{const a=riv?'rtm':'tm',n=evs.filter(e=>e.a===a).length;return `<button data-tm="${riv?1:0}" ${n>=3?'disabled':''}>TM ${riv?'rival':'nuestro'} <small>${n}/3</small></button>`};
     $('tmrow').innerHTML=L?tmb(1)+tmb(0):tmb(0)+tmb(1)}else $('tmrow').innerHTML='';
   if(!m){$('live').innerHTML=modo+`<p class="hint">No hay ningún partido abierto del ${EQ[S.eq]}.</p><button class="ora" id="goNew">Crear partido</button>`;$('goNew').onclick=()=>ver('partidos');return}
@@ -333,7 +335,6 @@ function renderLive(){
   if(sel.j){
     const set=sel.j==='R'?R:A;
     h+=`<div class="lbl">2. ¿Qué ha hecho ${esc(nomJ(sel.j,sel.rd))}?</div>`;
-    if(sel.j==='R'&&gks.length)h+=`<div class="gkpick" style="margin-bottom:8px">Nuestro portero: ${gks.map(g=>`<button data-gk="${esc(g.id)}" class="${m.gk===g.id?'on':''}">#${esc(g.dorsal)} ${esc(g.nombre)}</button>`).join('')}</div>`;
     h+=`<div class="acts">${Object.entries(set).map(([k,v])=>`<button class="ac ${v.c}" data-a="${k}">${v.t}</button>`).join('')}</div>`;
     // 7 m throw in one tap: scored, saved or missed
     h+=`<div class="lbl">Lanzamiento de 7 m</div><div class="acts">${(sel.j==='R'?[['rgol','Gol de 7 m','x'],['rpar','7 m parado','g'],['rfue','7 m fuera','']]:[['gol','Gol de 7 m','g'],['par','7 m parado','b'],['fue','7 m fuera','']]).map(([k,t,c])=>`<button class="ac ${c} s7" data-a="${k}" data-z7>${t}</button>`).join('')}</div>`;
@@ -343,7 +344,7 @@ function renderLive(){
 const exB=o=>o?(o.desc?'<i class="ex d">DESC</i>':o.dos?`<i class="ex">2'×${o.dos}</i>`:''):'';
 // extra details of an action: assist, who drew the 7 m / the exclusion, disqualification
 function extra(e,evs){let t='';
-  if(e.a==='rpar'&&e.gk)t+=' · portero '+nomJ(e.gk);
+  if((e.a==='rpar'||e.a==='rgol')&&e.gk)t+=' · portero '+nomJ(e.gk);
   if(e.as)t+=' · asist. '+nomJ(e.as);
   if(e.p7)t+=' · 7m provocado por '+nomJ(e.p7);
   if(e.pr)t+=" · provocada por "+nomJ(e.pr);
@@ -378,6 +379,7 @@ $('live').addEventListener('click',ev=>{
     if(!b.dataset.ok){b.dataset.ok=1;b.textContent='¿Borrar?';b.classList.add('conf');setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent='✕';b.classList.remove('conf')}},3000);return}
     if(my.ev.some(e=>e.id===id))my.ev=my.ev.filter(e=>e.id!==id);else my.del.push(id);tocaV(m.id);render();toast('Acción borrada')}
 });
+$('gkbar').addEventListener('click',ev=>{const b=ev.target.closest('[data-gk]');const m=cur();if(!b||!m)return;if(m.gk!==b.dataset.gk){m.gk=b.dataset.gk;tocaP(m);renderLive();tick();toast('Portero en pista: '+nomJ(m.gk))}});
 $('tmrow').addEventListener('click',ev=>{const b=ev.target.closest('[data-tm]');if(b)tiempoMuerto(b.dataset.tm==='1',tiempoVideo(cur()))});
 function anotar(e){const m=cur();
   const antes=estadoJug(eventos(m.id));
@@ -407,7 +409,7 @@ function pedirPortero(e){const m=cur(),gks=porteros();
   abrir();
   $('sh').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if('x' in b.dataset){cerrar();return}
     if(b.dataset.pg){e.gk=b.dataset.pg;if(m.gk!==e.gk){m.gk=e.gk;tocaP(m)}anotar(e)}}}
-function despuesTiro(e){if(e.a==='rpar'){pedirPortero(e);return}
+function despuesTiro(e){if(ALL[e.a]?.gk)e.gk=cur().gk||porteros()[0]?.id||null;
   if(e.j!=='R'&&e.cz==='7m')pedirQuien(e,'p7');else if(e.a==='gol')pedirQuien(e,'as');else anotar(e)}
 const MAXC=16;
 function pedirConv(){
@@ -779,7 +781,7 @@ function renderEq(){
   <label class="lbl" style="display:block">Duración de cada parte (minutos)<input id="edur" type="number" inputmode="numeric" min="5" max="45" value="${esc(eq.dur||30)}"></label>
   <h3>Jugadores (${js.length})</h3><p class="note">Marca "Portero" en los porteros: así salen en las paradas.</p>
   ${js.map(j=>`<div class="prow" data-id="${esc(j.id)}"><input aria-label="Dorsal" inputmode="numeric" data-f="dorsal" value="${esc(j.dorsal)}"><input aria-label="Nombre" data-f="nombre" value="${esc(j.nombre)}"><label><input type="checkbox" data-f="portero" ${j.portero?'checked':''}>Portero</label><button data-rm aria-label="Quitar">✕</button></div>`).join('')}
-  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 23</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
+  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 24</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
   $('salir').onclick=salir;
   $('recargar').onclick=async()=>{$('diag').textContent='Cargando…';let ok=false;
     if(!sb){$('diag').textContent='No se ha cargado la conexión (supabase.js).';return}
