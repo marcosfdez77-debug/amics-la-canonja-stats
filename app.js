@@ -143,6 +143,7 @@ $('ajrel').onclick=()=>{const m=cur();if(!m)return;
     <div class="acts">${[[-60,'−1 min'],[-10,'−10 s'],[-1,'−1 s'],[1,'+1 s'],[10,'+10 s'],[60,'+1 min']].map(([d,l])=>`<button class="ac" data-d="${d}">${l}</button>`).join('')}</div>
     <form id="fpon" class="f2" style="margin-top:12px"><label>Poner en (minutos:segundos)<input id="pon" inputmode="numeric" placeholder="25:30" autocomplete="off"></label><button class="pri" style="align-self:end">Poner</button></form>
     <div class="acts" style="margin-top:12px;grid-template-columns:repeat(2,minmax(0,1fr))"><button class="ac x" data-cero>Poner a 00:00</button><button class="ac" data-p2>Inicio 2ª parte (${mmss(durP(m))})</button></div>
+    <button class="ac x" data-reset style="width:100%;margin-top:12px">Reiniciar este partido desde cero</button>
     <p class="note">${m.reloj.ini?'El reloj está en marcha: sigue contando desde la hora que pongas.':'El reloj está parado.'} El marcador de goles no cambia: para quitar un gol, usa "Deshacer" o la ✕ de la acción.</p>
     <button class="skip" data-x>Cerrar</button>`;
     $('fpon').onsubmit=ev=>{ev.preventDefault();const v=$('pon').value.trim();const r=v.match(/^(\d{1,3})(?:[:.,'´ ](\d{1,2}))?$/);if(!r){toast('Escribe la hora como 25:30');return}ponerReloj(m,(+r[1])*60+(+(r[2]||0)));pint();toast('Reloj en '+mmss(tiempoReloj(m)))}};
@@ -151,8 +152,16 @@ $('ajrel').onclick=()=>{const m=cur();if(!m)return;
     if('x' in b.dataset){cerrar();return}
     if(b.dataset.d){ponerReloj(m,tiempoReloj(m)+(+b.dataset.d));$('ajv').textContent=mmss(tiempoReloj(m));return}
     if('cero' in b.dataset){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='¿Seguro? Pulsa otra vez';return}m.parte=1;ponerReloj(m,0);render();pint();toast('Reloj a 00:00');return}
+    if('reset' in b.dataset){
+      if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Se borrarán TODAS las acciones de este partido (de todos los móviles). ¿Seguro?';return}
+      if(b.dataset.ok==='1'){b.dataset.ok=2;b.textContent='Pulsa una última vez para borrarlo todo';return}
+      reiniciarPartido(m);cerrar();toast('Partido reiniciado: marcador 0-0 y reloj a 00:00');return}
     if('p2' in b.dataset){m.parte=2;ponerReloj(m,durP(m));render();pint();toast('2ª parte: reloj en '+mmss(durP(m)));return}};
 };
+// empties a match: every action from every phone is hidden, clock, half and attacks back to the start
+function reiniciarPartido(m){const my=mio(m.id);const ids=eventos(m.id).map(e=>e.id);
+  my.ev=[];my.del=[...new Set([...(my.del||[]),...ids])];tocaV(m.id);
+  m.reloj={acc:0,ini:null};m.parte=1;m.pos=[];tocaP(m);sel={j:null,rd:null};render()}
 $('half').onclick=()=>{const m=cur();if(!m)return;m.parte=m.parte===1?2:1;
   if(m.parte===2&&tiempo(m)<durP(m)&&!m.reloj.ini)m.reloj.acc=durP(m);
   tocaP(m);render();toast(m.parte===2?'Segunda parte (reloj a '+mmss(durP(m))+' si iba por debajo)':'Primera parte')};
@@ -660,7 +669,7 @@ $('res').addEventListener('click',async ev=>{
 $('res').addEventListener('change',ev=>{if(ev.target.id!=='rsel')return;const v=ev.target.value;
   if(v==='todos')ambito='todos';else{ambito='uno';(S.resSel??={})[S.eq]=v;guardar()}render()});
 // ---------- matches ----------
-let borrarId=null;
+let borrarId=null,borrarTodo=0,tBorrarTodo=null;
 function renderPar(){
   const ps=partidosEq().sort((a,b)=>(b.fecha||'').localeCompare(a.fecha||''));const n=equipo().nombre;
   let h=`<h2>Partidos · ${EQ[S.eq]}</h2><div class="card"><h3 style="margin-top:0">Nuevo partido</h3><form id="fnew" class="f2">
@@ -675,6 +684,7 @@ function renderPar(){
       return `<button data-of="${p.id}"><span class="d">J${p.j}<br>${esc(fechaTxt(p.fecha))}</span><span><b class="tm">${crest(escudoUrl(r.e),26)}${casa?'vs ':'en '}${esc(r.n.trim())}</b><br><span class="note">${casa?'En casa':'Fuera'}</span></span><span class="r">${p.gl!=null?(casa?p.gl+'-'+p.gv:p.gv+'-'+p.gl):''}</span></button>`}).join('')}</div>`}
    else h+=`<p class="note" style="margin-top:14px">El calendario oficial aparecerá aquí cuando importes los datos de la federación (pestaña Liga).</p>`}
   if(ps.length)h+=`<h3>Borrar un partido</h3><div class="row"><select id="bsel" style="flex:1">${ps.map(p=>`<option value="${esc(p.id)}" ${p.id===borrarId?'selected':''}>${esc(p.rival)} · ${esc(p.fecha)}</option>`).join('')}</select><button id="bdel">${borrarId?'Pulsa otra vez para confirmar':'Borrar'}</button></div>`;
+  if(ps.length)h+=`<h3>Empezar de cero</h3><p class="note">Borra todos los partidos del ${EQ[S.eq]} con sus acciones y estadísticas. La plantilla y los datos de la federación se quedan.</p><button id="bdelall" class="ac x" style="width:100%">${borrarTodo===1?'¿Seguro? Se borrarán los '+ps.length+' partidos. Pulsa otra vez':borrarTodo===2?'Pulsa una última vez para borrarlo todo':'Borrar todos los partidos del '+EQ[S.eq]}</button>`;
   $('par').innerHTML=h;
   $('fnew').onsubmit=ev=>{ev.preventDefault();const rival=$('nr').value.trim();if(!rival)return;
     const m={id:uid(),eq:S.eq,rival,fecha:$('nf').value||hoy(),casa:$('nc').value==='1',reloj:{acc:0,ini:null},parte:1,gk:porteros()[0]?.id||null,rjug:[],conv:[],u:0};
@@ -684,6 +694,8 @@ $('par').addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b)return;
   if(b.dataset.of){prepararOficial(b.dataset.of);return}
   if(b.dataset.open){S.actual[S.eq]=b.dataset.open;guardar();ver('partido');return}
+  if(b.id==='bdelall'){if(borrarTodo<2){borrarTodo++;renderPar();clearTimeout(tBorrarTodo);tBorrarTodo=setTimeout(()=>{borrarTodo=0;if(vista==='partidos')renderPar()},8000);return}
+    clearTimeout(tBorrarTodo);borrarTodo=0;const ps=partidosEq();for(const m of ps){m.borrado=true;tocaP(m)}S.actual[S.eq]=null;guardar();renderPar();toast(ps.length+' partidos borrados');return}
   if(b.id==='bdel'){const id=$('bsel').value;
     if(borrarId!==id){borrarId=id;renderPar();return}
     const m=S.partidos[id];m.borrado=true;tocaP(m);borrarId=null;renderPar();toast('Partido borrado')}
@@ -696,7 +708,7 @@ function renderEq(){
   <label class="lbl" style="display:block">Duración de cada parte (minutos)<input id="edur" type="number" inputmode="numeric" min="5" max="45" value="${esc(eq.dur||30)}"></label>
   <h3>Jugadores (${js.length})</h3><p class="note">Marca "Portero" en los porteros: así salen en las paradas.</p>
   ${js.map(j=>`<div class="prow" data-id="${esc(j.id)}"><input aria-label="Dorsal" inputmode="numeric" data-f="dorsal" value="${esc(j.dorsal)}"><input aria-label="Nombre" data-f="nombre" value="${esc(j.nombre)}"><label><input type="checkbox" data-f="portero" ${j.portero?'checked':''}>Portero</label><button data-rm aria-label="Quitar">✕</button></div>`).join('')}
-  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 16</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
+  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 17</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
   $('salir').onclick=salir;
   $('recargar').onclick=async()=>{$('diag').textContent='Cargando…';let ok=false;
     if(!sb){$('diag').textContent='No se ha cargado la conexión (supabase.js).';return}
