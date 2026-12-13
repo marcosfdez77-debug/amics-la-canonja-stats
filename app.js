@@ -709,11 +709,13 @@ function renderRes(){
   const evs=lista.flatMap(p=>eventos(p.id));
   const {pj,rv,T}=stats(evs);
   const ps=partidosEq().sort((x,y)=>(y.fecha||'').localeCompare(x.fecha||''));
-  let h=`<h2>Informes · ${EQ[S.eq]}</h2><label class="lbl" style="display:block">Elige partido<select id="rsel"><option value="todos" ${ambito==='todos'?'selected':''}>Toda la temporada (${ps.length} partidos)</option>${ps.map(p=>{const [x,y]=marcador(eventos(p.id));return `<option value="${esc(p.id)}" ${ambito==='uno'&&m&&m.id===p.id?'selected':''}>${esc(p.fecha)} · ${esc(p.rival)} · ${x}-${y}${p.video?' · vídeo':''}</option>`}).join('')}</select></label>`;
+  let h=`<h2>Informes · ${EQ[S.eq]}</h2><label class="lbl" style="display:block">Elige partido<select id="rsel"><option value="todos" ${ambito==='todos'?'selected':''}>Toda la temporada (${ps.length} partidos)</option>${ps.map(p=>{const [x,y]=marcador(eventos(p.id));return `<option value="${esc(p.id)}" ${ambito==='uno'&&m&&m.id===p.id?'selected':''}>${esc(p.fecha)} · ${esc(p.casa!==false?'Amics '+x+'-'+y+' '+p.rival:p.rival+' '+y+'-'+x+' Amics')}${x||y?' · '+resTxt(x,y):''}${p.video?' · vídeo':''}</option>`}).join('')}</select></label>`;
   if(ambito==='uno'&&m&&m.video)h+=`<p class="note">Toca ▶ en la cronología para ver cada jugada en el vídeo (arriba).</p>`;
   if(!evs.length){$('res').innerHTML=h+'<p class="hint">Todavía no hay acciones apuntadas.</p>';return}
   const sv=Object.values(T.gk).reduce((a,g)=>({p:a.p+g.p,t:a.t+g.t}),{p:0,t:0});
-  h+=`<h2 style="margin-top:16px">${ambito==='uno'?esc(equipo().nombre)+' '+T.g+' – '+T.rg+' '+esc(m.rival):esc(equipo().nombre)+': '+lista.length+' partidos'}</h2>
+  {const NT=`<span class="us-t">${crestNos(24)}<b>${esc(equipo().nombre)}</b></span>`,RT=ambito==='uno'?`<span class="rv-t">${crestRival(m)}${esc(m.rival)}</span>`:'';
+  h+=`<h2 style="margin-top:16px" class="rh">${ambito==='uno'?(m.casa!==false?NT+marcHTML(true,T.g,T.rg)+RT:RT+marcHTML(false,T.g,T.rg)+NT):esc(equipo().nombre)+': '+lista.length+' partidos'}</h2>`}
+  h+=`
   <div class="kpis"><div class="kpi"><b>${pct(T.g,T.t)}</b><span>Acierto en tiro (${T.g}/${T.t})</span></div>
   <div class="kpi"><b>${pct(sv.p,sv.t)}</b><span>Paradas del portero (${sv.p}/${sv.t})</span></div>
   <div class="kpi"><b>${pct(T.rg,T.rt)}</b><span>Acierto del rival (${T.rg}/${T.rt})</span></div>
@@ -833,11 +835,11 @@ function renderPar(){
   <label>Fecha<input id="nf" type="date" value="${hoy()}"></label>
   <label>Jugamos<select id="nc"><option value="1">En casa</option><option value="0">Fuera</option></select></label>
   <button class="ora" style="align-self:end">Empezar partido</button></form></div><div class="mlist">`;
-  h+=ps.map(p=>{const [a,b]=marcador(eventos(p.id));const ab=S.actual[S.eq]===p.id;return `<button data-open="${esc(p.id)}" class="${ab?'on':''}"><span><b class="tm">${crestRival(p)}${esc(p.casa?n+' – '+p.rival:p.rival+' – '+n)}</b><br><span class="note">${esc(p.fecha)}${ab?' · abierto':''}</span></span><span class="r">${p.casa?a+'-'+b:b+'-'+a}</span></button>`}).join('')||'<p class="hint">Aún no hay partidos de este equipo.</p>';
+  h+=ps.map(p=>{const [a,b]=marcador(eventos(p.id));const ab=S.actual[S.eq]===p.id;return `<button data-open="${esc(p.id)}" class="${ab?'on':''}"><span>${cruceHTML(p.casa!==false,n,crestRival(p),p.rival)}<br><span class="note">${esc(p.fecha)} · ${p.casa!==false?'En casa':'Fuera'}${ab?' · abierto':''}</span></span><span class="r">${a||b?marcHTML(p.casa!==false,a,b):''}</span></button>`}).join('')||'<p class="hint">Aún no hay partidos de este equipo.</p>';
   h+='</div>';
   {const t=torneoEq();if(t){const ya=new Set(ps.map(p=>p.of).filter(Boolean));const prox=t.partidos.filter(p=>(esAmics(p.l.n)||esAmics(p.v.n))&&!ya.has(p.id)).sort((a,b)=>a.j-b.j);
     h+=`<h3>Calendario oficial</h3><p class="note">Toca un partido para prepararlo con su rival, plantilla y dorsales.</p><div class="cal">${prox.map(p=>{const casa=esAmics(p.l.n);const r=casa?p.v:p.l;
-      return `<button data-of="${p.id}"><span class="d">J${p.j}<br>${esc(fechaTxt(p.fecha))}</span><span><b class="tm">${crest(escudoUrl(r.e),26)}${casa?'vs ':'en '}${esc(r.n.trim())}</b><br><span class="note">${casa?'En casa':'Fuera'}</span></span><span class="r">${p.gl!=null?(casa?p.gl+'-'+p.gv:p.gv+'-'+p.gl):''}</span></button>`}).join('')}</div>`}
+      return `<button data-of="${p.id}"><span class="d">J${p.j}<br>${esc(fechaTxt(p.fecha))}</span><span>${cruceHTML(casa,n,crest(escudoUrl(r.e),24),r.n.trim())}<br><span class="note">${casa?'En casa':'Fuera'}</span></span><span class="r">${p.gl!=null?marcHTML(casa,casa?p.gl:p.gv,casa?p.gv:p.gl):''}</span></button>`}).join('')}</div>`}
    else h+=`<p class="note" style="margin-top:14px">El calendario oficial aparecerá aquí cuando importes los datos de la federación (pestaña Liga).</p>`}
   if(ps.length)h+=`<h3>Borrar un partido</h3><div class="row"><select id="bsel" style="flex:1">${ps.map(p=>`<option value="${esc(p.id)}" ${p.id===borrarId?'selected':''}>${esc(p.rival)} · ${esc(p.fecha)}</option>`).join('')}</select><button id="bdel">${borrarId?'Pulsa otra vez para confirmar':'Borrar'}</button></div>`;
   if(ps.length)h+=`<h3>Empezar de cero</h3><p class="note">Borra todos los partidos del ${EQ[S.eq]} con sus acciones y estadísticas. La plantilla y los datos de la federación se quedan.</p><button id="bdelall" class="ac x" style="width:100%">${borrarTodo===1?'¿Seguro? Se borrarán los '+ps.length+' partidos. Pulsa otra vez':borrarTodo===2?'Pulsa una última vez para borrarlo todo':'Borrar todos los partidos del '+EQ[S.eq]}</button>`;
@@ -891,6 +893,10 @@ const escudoUrl=e=>{e=String(e||'');if(!/^(https?:)?\/\/([\w-]+\.)*isquad\.es\//
 const crest=(u,n=22)=>u?`<img class="cr" src="${esc(u)}" alt="" loading="lazy" width="${n}" height="${n}" onerror="this.remove()">`:'';
 function escudosEq(t){const r={};for(const p of t?.partidos||[]){r[p.l.id]=escudoUrl(p.l.e);r[p.v.id]=escudoUrl(p.v.e)}return r}
 const crestRival=m=>m&&m.rescudo?crest(m.rescudo,26):'';
+// our team always marked: crest first at home / second away, and our number highlighted in the score
+function cruceHTML(casa,nos,rivCr,riv){const N=`<span class="us-t">${crestNos(24)}<b>${esc(nos)}</b></span>`,Rv=`<span class="rv-t">${rivCr}${esc(riv)}</span>`;return `<span class="cruce">${casa?N+'<i>–</i>'+Rv:Rv+'<i>–</i>'+N}</span>`}
+function marcHTML(casa,a,b){if(a==null||b==null)return '';const c=a>b?'w':a<b?'l':'d';const A=`<b class="us ${c}">${a}</b>`,B=`<span class="them">${b}</span>`;return `<span class="mc">${casa?A+'-'+B:B+'-'+A}</span>`}
+const resTxt=(a,b)=>a>b?'Victoria':a<b?'Derrota':'Empate';
 const crestNos=n=>`<img class="cr" src="escudo.png" alt="" width="${n||22}" height="${n||22}" style="object-fit:contain">`;
 function nombresEq(t){const n={};for(const p of t?.partidos||[]){n[p.l.id]=p.l.n.trim();n[p.v.id]=p.v.n.trim()}return n}
 function plantillaRival(m){if(!m||!m.rteam)return [];const p=(S.of||{})['plantilla:'+m.rteam];return (p?.jugadores||[]).filter(j=>!j.baja).map(j=>({n:j.n,goles:j.goles}))}
@@ -910,10 +916,10 @@ function renderLiga(){
     h+=f.length?`<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Equipo</th><th>Pts</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>Dif</th></tr></thead><tbody>${f.map(r=>`<tr class="${esAmics(nom[r.id_equipo])?'me':''}"><td><span class="tm">${r.posicion}. ${crest(esc_[r.id_equipo])}${esc(nom[r.id_equipo]||'Equipo '+r.id_equipo)}</span></td><td>${r.puntos}</td><td>${r.jugados}</td><td>${r.ganados}</td><td>${r.empatados}</td><td>${r.perdidos}</td><td>${r.goles_a_favor}</td><td>${r.goles_en_contra}</td><td>${r.diferencia_goles>0?'+':''}${r.diferencia_goles}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">Sin clasificación todavía.</p>';}
   if(ligaTab==='cal'){const ps=t.partidos.filter(p=>esAmics(p.l.n)||esAmics(p.v.n)).sort((a,b)=>a.j-b.j);
     h+=`<p class="note" style="margin-top:10px">Toca un partido para prepararlo en la app: se crea con la fecha, el rival y su plantilla.</p><div class="cal">${ps.map(p=>{const casa=esAmics(p.l.n);const riv=(casa?p.v:p.l).n.trim();const ya=S.partidos['of'+p.id];
-      return `<button data-of="${p.id}"><span class="d">J${p.j}<br>${esc(fechaTxt(p.fecha))}</span><span><b class="tm">${crest(escudoUrl((casa?p.v:p.l).e),26)}${casa?'vs ':'en '}${esc(riv)}</b><br><span class="note">${casa?'En casa':'Fuera'}${ya&&!ya.borrado?' · preparado en la app':''}</span></span><span class="r">${p.gl!=null?(casa?p.gl+'-'+p.gv:p.gv+'-'+p.gl):''}</span></button>`}).join('')}</div>`;}
+      return `<button data-of="${p.id}"><span class="d">J${p.j}<br>${esc(fechaTxt(p.fecha))}</span><span>${cruceHTML(casa,equipo().nombre,crest(escudoUrl((casa?p.v:p.l).e),24),riv)}<br><span class="note">${casa?'En casa':'Fuera'}${ya&&!ya.borrado?' · preparado en la app':''}</span></span><span class="r">${p.gl!=null?marcHTML(casa,casa?p.gl:p.gv,casa?p.gv:p.gl):''}</span></button>`}).join('')}</div>`;}
   if(ligaTab==='res'){const js=[...new Set(t.partidos.map(p=>p.j))].sort((a,b)=>a-b);const j=ligaJ??Math.max(1,(t.actual||1));
     h+=`<label class="lbl" style="display:block;margin-top:10px">Jornada<select id="ljor">${js.map(x=>`<option value="${x}" ${x===j?'selected':''}>Jornada ${x}</option>`).join('')}</select></label>`+
-      t.partidos.filter(p=>p.j===j).map(p=>`<div class="jor"><span class="l ${esAmics(p.l.n)?'me':''}">${esc(p.l.n.trim())} ${crest(escudoUrl(p.l.e))}</span><span class="r">${p.gl!=null?p.gl+' - '+p.gv:'<span class="note">'+esc(fechaTxt(p.fecha))+'</span>'}</span><span class="${esAmics(p.v.n)?'me':''}">${crest(escudoUrl(p.v.e))} ${esc(p.v.n.trim())}</span></div>`).join('');}
+      t.partidos.filter(p=>p.j===j).map(p=>`<div class="jor"><span class="l ${esAmics(p.l.n)?'me':''}">${esc(p.l.n.trim())} ${crest(escudoUrl(p.l.e))}</span><span class="r">${p.gl!=null?(esAmics(p.l.n)?marcHTML(true,p.gl,p.gv):esAmics(p.v.n)?marcHTML(false,p.gv,p.gl):p.gl+' - '+p.gv):'<span class="note">'+esc(fechaTxt(p.fecha))+'</span>'}</span><span class="${esAmics(p.v.n)?'me':''}">${crest(escudoUrl(p.v.e))} ${esc(p.v.n.trim())}</span></div>`).join('');}
   h+=importadorHTML()+`<button id="lsync2">Recargar datos</button>`;
   $('liga').innerHTML=h;
 }
@@ -1017,7 +1023,7 @@ function informeJugadoresHTML(m){const D=ijDatos(m),{pj,rv,T,tr,P,cnt,sum,ps,val
   const svOur=cnt('rpar'),svRiv=cnt('par'),g7=sum(pj,'g7'),t7=sum(pj,'t7');
   const kpi=(t,v,s)=>`<div class="kp"><span>${t}</span><b>${v}</b><small>${s}</small></div>`;
   let h=`<div class="ijpage"><div class="ban"><div class="bt">INFORME DEL PARTIDO · ${esc(EQ[S.eq].toUpperCase())} · ${fecha}</div>
-   <div class="bs"><div><b>${esc(izq)}</b><small>Local</small></div><div class="num">${L?T.g:T.rg} – ${L?T.rg:T.g}</div><div class="r"><b>${esc(der)}</b><small>Visitante</small></div></div>
+   <div class="bs"><div>${L?'<img src="escudo.png" class="bes">':''}<b>${esc(izq)}</b><small>Local</small></div><div class="num">${L?`<span class="usn">${T.g}</span> – ${T.rg}`:`${T.rg} – <span class="usn">${T.g}</span>`}</div><div class="r">${L?'':'<img src="escudo.png" class="bes">'}<b>${esc(der)}</b><small>Visitante</small></div></div>
    <div class="bl"><i style="background:${res[1]}">${res[0]}</i>${resumen}</div><div class="bl">${resumen2}</div></div>
    <div class="kps">${kpi('Acierto en el tiro',pc(T.g,T.t),'Rival: '+pc(T.rg,T.rt))}${kpi('Paradas porteros',pc(svOur,svOur+T.rg),'Rival: '+pc(svRiv,svRiv+T.g))}${kpi('Ataques con gol',ps.A.n?pc(ps.A.g,ps.A.n):'—','Rival: '+(ps.R.n?pc(ps.R.g,ps.R.n):'—'))}${kpi('Goles de 7 m',g7,'de '+t7+' lanzados')}${kpi('Pérdidas',T.per,'Rival: '+T.rper)}</div>`;
   // face to face
