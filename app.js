@@ -343,6 +343,7 @@ function renderLive(){
 const exB=o=>o?(o.desc?'<i class="ex d">DESC</i>':o.dos?`<i class="ex">2'×${o.dos}</i>`:''):'';
 // extra details of an action: assist, who drew the 7 m / the exclusion, disqualification
 function extra(e,evs){let t='';
+  if(e.a==='rpar'&&e.gk)t+=' · portero '+nomJ(e.gk);
   if(e.as)t+=' · asist. '+nomJ(e.as);
   if(e.p7)t+=' · 7m provocado por '+nomJ(e.p7);
   if(e.pr)t+=" · provocada por "+nomJ(e.pr);
@@ -399,7 +400,15 @@ function pedirQuien(e,campo){
     if('q' in b.dataset){if(b.dataset.q)e[campo]=b.dataset.q;anotar(e)}};
 }
 // after zone and goal: 7 m -> who drew it; other goals -> assist
-function despuesTiro(e){if(e.j!=='R'&&e.cz==='7m')pedirQuien(e,'p7');else if(e.a==='gol')pedirQuien(e,'as');else anotar(e)}
+// rival shot saved: which of our goalkeepers made the save
+function pedirPortero(e){const m=cur(),gks=porteros();
+  if(gks.length<2){if(gks[0])e.gk=gks[0].id;anotar(e);return}
+  $('sh').innerHTML=`<h2>¿Qué portero ha parado?</h2><div class="grid">${gks.map(j=>`<button class="pl gk ${(e.gk||m.gk)===j.id?'on':''}" data-pg="${esc(j.id)}"><b>${esc(j.dorsal)}</b><small>${esc(corto(j.nombre))}</small></button>`).join('')}</div><p class="note">El marcado en naranja es el que está en pista. Si eliges otro, pasa a ser el portero en pista.</p><button class="skip" data-x>Cancelar</button>`;
+  abrir();
+  $('sh').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if('x' in b.dataset){cerrar();return}
+    if(b.dataset.pg){e.gk=b.dataset.pg;if(m.gk!==e.gk){m.gk=e.gk;tocaP(m)}anotar(e)}}}
+function despuesTiro(e){if(e.a==='rpar'){pedirPortero(e);return}
+  if(e.j!=='R'&&e.cz==='7m')pedirQuien(e,'p7');else if(e.a==='gol')pedirQuien(e,'as');else anotar(e)}
 const MAXC=16;
 function pedirConv(){
   const m=cur();if(!m)return;const eq=equipo();
@@ -770,7 +779,7 @@ function renderEq(){
   <label class="lbl" style="display:block">Duración de cada parte (minutos)<input id="edur" type="number" inputmode="numeric" min="5" max="45" value="${esc(eq.dur||30)}"></label>
   <h3>Jugadores (${js.length})</h3><p class="note">Marca "Portero" en los porteros: así salen en las paradas.</p>
   ${js.map(j=>`<div class="prow" data-id="${esc(j.id)}"><input aria-label="Dorsal" inputmode="numeric" data-f="dorsal" value="${esc(j.dorsal)}"><input aria-label="Nombre" data-f="nombre" value="${esc(j.nombre)}"><label><input type="checkbox" data-f="portero" ${j.portero?'checked':''}>Portero</label><button data-rm aria-label="Quitar">✕</button></div>`).join('')}
-  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 22</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
+  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 23</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
   $('salir').onclick=salir;
   $('recargar').onclick=async()=>{$('diag').textContent='Cargando…';let ok=false;
     if(!sb){$('diag').textContent='No se ha cargado la conexión (supabase.js).';return}
