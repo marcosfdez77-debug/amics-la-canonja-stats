@@ -3,12 +3,12 @@ const KEY='amics-canonja.app.v1';
 const CZ=[['ei','Extremo izq.'],['pi','Pivote'],['ed','Extremo der.'],['li','Lateral izq.'],['ce','Central'],['ld','Lateral der.'],['7m','7 metros'],['le','Lejano'],['ca','Contraataque']];
 const CZN=Object.fromEntries(CZ);
 const GZ=['Arriba izq.','Arriba centro','Arriba der.','Medio izq.','Medio centro','Medio der.','Abajo izq.','Abajo centro','Abajo der.'];
-const A={gol:{t:'Gol',c:'g',tiro:1,gz:1},par:{t:'Tiro parado',c:'b',tiro:1,gz:1},fue:{t:'Fuera / poste',c:'',tiro:1},
- rob:{t:'Robo',c:''},per:{t:'Pérdida',c:''},
+const A={gol:{t:'Gol',c:'g',tiro:1,gz:1,rgk:1},par:{t:'Tiro parado',c:'b',tiro:1,gz:1,rgk:1},fue:{t:'Fuera / poste',c:'',tiro:1},
+ rob:{t:'Robo',c:''},per:{t:'Pérdida',c:''},reb:{t:'Rebote',c:'r'},
  ama:{t:'Amarilla',c:'y'},dos:{t:'2 minutos',c:'x'},roj:{t:'Roja',c:'x'},
  p7m:{t:'Provoca 7 m',c:'p'},p2m:{t:"Provoca 2'",c:'p'}};
 const R={rgol:{t:'Gol rival',c:'x',tiro:1,gz:1,gk:1},rpar:{t:'Parada nuestra',c:'g',tiro:1,gz:1,gk:1},rfue:{t:'Fuera / poste',c:'',tiro:1},
- rper:{t:'Pérdida rival',c:''},rama:{t:'Amarilla rival',c:'y'},rdos:{t:'2 min rival',c:'y'},rroj:{t:'Roja rival',c:'x'}};
+ rper:{t:'Pérdida rival',c:''},rreb:{t:'Rebote rival',c:'r'},rama:{t:'Amarilla rival',c:'y'},rdos:{t:'2 min rival',c:'y'},rroj:{t:'Roja rival',c:'x'}};
 // asi: old loose assist button (kept so old matches still read); tm/rtm: time-outs
 const ALL={...A,...R,asi:{t:'Asistencia',c:''},tm:{t:'Tiempo muerto',tm:1},rtm:{t:'Tiempo muerto rival',tm:1}};
 const SANC=new Set(['dos','rdos','roj','rroj']);
@@ -36,8 +36,8 @@ const nomJ=(id,rd)=>{if(id==='T')return equipo().nombre;if(id==='R')return rd?'R
 const porteros=()=>{const m=cur();const c=m&&m.conv&&m.conv.length?new Set(m.conv):null;return equipo().jug.filter(j=>j.portero&&(!c||c.has(j.id)))};
 const corto=n=>{const w=String(n||'').trim().split(/\s+/);return w.length>=3?w[0]+' '+w[w.length-2][0]+'.':n};
 const mio=mid=>{const o=S.ev[mid]??={};return o[S.dev]??={ev:[],del:[],u:0}};
-function eventos(mid){const o=S.ev[mid]||{};const del=new Set(Object.values(o).flatMap(d=>d.del||[]));const fx=S.partidos[mid]?.gkFix||{};
-  return Object.values(o).flatMap(d=>d.ev||[]).filter(e=>!del.has(e.id)).map(e=>fx[e.id]?{...e,gk:fx[e.id]}:e).sort((a,b)=>a.t-b.t||(a.c||0)-(b.c||0))}
+function eventos(mid){const o=S.ev[mid]||{};const del=new Set(Object.values(o).flatMap(d=>d.del||[]));const fx=S.partidos[mid]?.gkFix||{},rfx=S.partidos[mid]?.rgkFix||{};
+  return Object.values(o).flatMap(d=>d.ev||[]).filter(e=>!del.has(e.id)).map(e=>fx[e.id]?{...e,gk:fx[e.id]}:e).map(e=>rfx[e.id]?{...e,rgk:rfx[e.id]}:e).sort((a,b)=>a.t-b.t||(a.c||0)-(b.c||0))}
 
 // ---------- persistence: phone first, Supabase when online ----------
 const CFG=window.AMICS_CONFIG||{};
@@ -318,6 +318,8 @@ function renderLive(){
   const modo=`<div class="seg modo" id="modo"><button data-modo="manual" class="${S.modo!=='voz'?'on':''}">Manual</button><button data-modo="voz" class="${S.modo==='voz'?'on':''}">Por voz</button></div>`;
   // fixed goalkeeper selector: every save and goal conceded goes to the one marked
   {const gks=m?porteros():[];if(m&&gks.length&&!gks.some(g=>g.id===m.gk)){m.gk=gks[0].id;tocaP(m)}$('gkbar').hidden=!gks.length;$('gkbar').innerHTML=gks.length?`<span>Portero en pista</span>${gks.map(g=>`<button data-gk="${esc(g.id)}" class="${m.gk===g.id?'on':''}"><b>${esc(g.dorsal)}</b> ${esc(corto(g.nombre))}</button>`).join('')}<button data-gkfix>Corregir</button>`:''}
+  {const el=$('rgkbar');if(!m){el.hidden=true;el.innerHTML=''}else{const rg=rPorteros(m);if(rg.length&&!rg.some(r=>r.d===m.rgk)){m.rgk=rg[0].d;tocaP(m)}if(!rg.length&&m.rgk){m.rgk=null;tocaP(m)}
+    el.hidden=false;el.innerHTML=`<span>Portero rival</span>${rg.map(r=>`<button data-rgk="${esc(r.d)}" class="${m.rgk===r.d?'on':''}"><b>${esc(r.d)}</b> ${esc(r.n?corto(r.n):'')}</button>`).join('')}<button data-rgkset>${rg.length?'Cambiar':'Elegir porteros rivales'}</button>${rg.length?'<button data-rgkfix>Corregir</button>':''}`}}
   if(m){const tmb=riv=>{const a=riv?'rtm':'tm',n=evs.filter(e=>e.a===a).length;return `<button data-tm="${riv?1:0}" ${n>=3?'disabled':''}>TM ${riv?'rival':'nuestro'} <small>${n}/3</small></button>`};
     $('tmrow').innerHTML=L?tmb(1)+tmb(0):tmb(0)+tmb(1)}else $('tmrow').innerHTML='';
   if(!m){$('live').innerHTML=modo+`<p class="hint">No hay ningún partido abierto del ${EQ[S.eq]}.</p><button class="ora" id="goNew">Crear partido</button>`;$('goNew').onclick=()=>ver('partidos');return}
@@ -345,6 +347,8 @@ const exB=o=>o?(o.desc?'<i class="ex d">DESC</i>':o.dos?`<i class="ex">2'×${o.d
 // extra details of an action: assist, who drew the 7 m / the exclusion, disqualification
 function extra(e,evs){let t='';
   if((e.a==='rpar'||e.a==='rgol')&&e.gk)t+=' · portero '+nomJ(e.gk);
+  if((e.a==='par'||e.a==='gol')&&e.rgk)t+=' · portero rival #'+e.rgk;
+  if((e.a==='reb'||e.a==='rreb')&&e.ro!=null)t+=e.ro?' · ofensivo':' · defensivo';
   if(e.as)t+=' · asist. '+nomJ(e.as);
   if(e.p7)t+=' · 7m provocado por '+nomJ(e.p7);
   if(e.pr)t+=" · provocada por "+nomJ(e.pr);
@@ -395,11 +399,54 @@ function corregirPorteros(){const m=cur();if(!m)return;const gks=porteros();
       for(const e of evs.slice(0,i+1))(m.gkFix??={})[e.id]=g;tocaP(m);pint();toast('Todos hasta ese tiro: '+nomJ(g))}};
 }
 $('gkbar').addEventListener('click',ev=>{if(ev.target.closest('[data-gkfix]')){corregirPorteros();return}const b=ev.target.closest('[data-gk]');const m=cur();if(!b||!m)return;if(m.gk!==b.dataset.gk){m.gk=b.dataset.gk;tocaP(m);renderLive();tick();toast('Portero en pista: '+nomJ(m.gk))}});
+// rival goalkeepers: chosen from the rival call-up, remembered for next time
+function rPorteros(m){if(!m)return [];if(m.rgks==null){const mem=S.equipos[claveRival(m)]||{};if((mem.gks||[]).length){m.rgks=mem.gks.slice();tocaP(m)}}
+  return (m.rgks||[]).map(d=>({d,n:(m.rjug||[]).find(r=>r.d===d)?.n||''}))}
+function elegirPorterosRival(m){const k=claveRival(m);const ch=new Set(m.rgks||[]);
+  const pint=()=>{const js=(m.rjug||[]).slice().sort((x,y)=>(+x.d||0)-(+y.d||0));
+    $('sh').innerHTML=`<h2>Porteros de ${esc(m.rival)}</h2><p class="note">Marca los porteros del rival. Se recuerdan para la próxima vez que juguemos contra ellos.</p>
+    <div class="grid">${js.map(r=>`<button class="pl riv ${ch.has(r.d)?'on':''}" data-pr="${esc(r.d)}"><b>${esc(r.d)}</b><small>${esc(r.n?corto(r.n):'')}</small></button>`).join('')}</div>
+    ${js.length?'':'<p class="hint">Aún no hay convocatoria del rival. Escribe abajo el dorsal del portero.</p>'}
+    <form id="frg" class="row" style="margin-top:10px"><input id="rgd" inputmode="numeric" placeholder="Dorsal del portero" autocomplete="off" style="flex:1"><button>Añadir</button></form>
+    <button class="skip ora" data-ok>Guardar</button><button class="skip" data-x>Cancelar</button>`;
+    $('frg').onsubmit=ev=>{ev.preventDefault();const d=String(+$('rgd').value.trim()||$('rgd').value.trim());if(!d)return;
+      if(!(m.rjug||[]).some(r=>r.d===d)){m.rjug=(m.rjug||[]).concat([{d,n:dorsalesRival(m).find(q=>q.d===d)?.n||''}]);tocaP(m)}ch.add(d);pint()}};
+  pint();abrir();
+  $('sh').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;
+    if('x' in b.dataset){cerrar();return}
+    if(b.dataset.pr){ch.has(b.dataset.pr)?ch.delete(b.dataset.pr):ch.add(b.dataset.pr);pint();return}
+    if('ok' in b.dataset){m.rgks=[...ch].sort((x,y)=>(+x||0)-(+y||0));if(!m.rgks.includes(m.rgk))m.rgk=m.rgks[0]||null;tocaP(m);
+      const r=S.equipos[k]??={nombre:m.rival,jug:[],u:0};r.gks=m.rgks.slice();r.u=Date.now();guardar('e:'+k);cerrar();render();toast(m.rgks.length?'Porteros rivales: '+m.rgks.map(d=>'#'+d).join(', '):'Sin porteros rivales')}};
+}
+function corregirPorterosRival(){const m=cur();if(!m)return;const gks=rPorteros(m);
+  const pint=()=>{const evs=eventos(m.id);let a=0,b=0;const filas=[];
+    for(const e of evs){if(e.a==='gol')a++;if(e.a==='rgol')b++;if(ALL[e.a]?.rgk)filas.push({e,a,b})}
+    const L=!m.casa;
+    $('sh').innerHTML=`<h2>Corregir portero rival</h2><p class="note">Toca el portero rival correcto de cada tiro nuestro. Para cambiar varios de golpe, usa «hasta aquí».</p>
+    <div class="gkfix">${filas.reverse().map(({e,a,b})=>`<div class="gfr"><span class="m">${mmss(e.t)}</span><span>${e.a==='gol'?'<b>Gol</b>':'Parada'} ${esc(nomJ(e.j))}<br><span class="note">${L?b+'-'+a:a+'-'+b}</span></span>${gks.map(g=>`<button data-fe="${esc(e.id)}" data-fg="${esc(g.d)}" class="${e.rgk===g.d?'on':''}">${esc(g.d)}</button>`).join('')}<button data-hasta="${esc(e.id)}" class="ht">hasta aquí</button></div>`).join('')||'<p class="hint">Aún no hay tiros nuestros a portería.</p>'}</div>
+    <button class="skip ora" data-x>Hecho</button>`};
+  pint();abrir();
+  $('sh').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;
+    if('x' in b.dataset){cerrar();render();return}
+    if(b.dataset.fe){(m.rgkFix??={})[b.dataset.fe]=b.dataset.fg;tocaP(m);pint();return}
+    if(b.dataset.hasta){const evs=eventos(m.id).filter(e=>ALL[e.a]?.rgk);const i=evs.findIndex(e=>e.id===b.dataset.hasta);const g=evs[i].rgk;if(!g)return;
+      for(const e of evs.slice(0,i+1))(m.rgkFix??={})[e.id]=g;tocaP(m);pint();toast('Todos hasta ese tiro: portero rival #'+g)}};
+}
+$('rgkbar').addEventListener('click',ev=>{const m=cur();if(!m)return;
+  if(ev.target.closest('[data-rgkfix]')){corregirPorterosRival();return}
+  if(ev.target.closest('[data-rgkset]')){elegirPorterosRival(m);return}
+  const b=ev.target.closest('[data-rgk]');if(b&&m.rgk!==b.dataset.rgk){m.rgk=b.dataset.rgk;tocaP(m);renderLive();tick();toast('Portero rival en pista: #'+m.rgk)}});
 $('tmrow').addEventListener('click',ev=>{const b=ev.target.closest('[data-tm]');if(b)tiempoMuerto(b.dataset.tm==='1',tiempoVideo(cur()))});
 function anotar(e){const m=cur();
   const antes=estadoJug(eventos(m.id));
+  if(ALL[e.a]?.rgk&&e.rgk==null&&m.rgk)e.rgk=m.rgk;
+  if(e.a==='reb'||e.a==='rreb'){const yo=e.a==='reb'?'A':'R',otro=yo==='A'?'R':'A',tiros=yo==='A'?['par','fue']:['rpar','rfue'],suyos=yo==='A'?['rpar','rfue']:['par','fue'];
+    const evs0=eventos(m.id),lp=posActual(m,evs0),ue=evs0.filter(x=>!SANC.has(x.a)&&!['ama','rama','tm','rtm','p7m','p2m','asi'].includes(x.a)).pop();
+    // offensive: right after our own missed shot -> the same attack goes on (the change of attack made by the shot is undone)
+    if(ue&&tiros.includes(ue.a)){e.ro=1;if(lp&&lp.l===otro&&lp.e===ue.id){m.pos=(m.pos||[]).filter(p=>p!==lp);tocaP(m)}}
+    else if(ue&&suyos.includes(ue.a))e.ro=0;else e.ro=lp?(lp.l===yo?1:0):0}
   mio(m.id).ev.push(e);tocaV(m.id);
-  if(POS_A.has(e.a))cambiarPos(m,'A',e.t,e.id);else if(POS_R.has(e.a))cambiarPos(m,'R',e.t,e.id);sel={j:null,rd:null};cerrar();render();
+  if(POS_A.has(e.a))cambiarPos(m,'A',e.t,e.id);else if(POS_R.has(e.a))cambiarPos(m,'R',e.t,e.id);else if(e.a==='reb')cambiarPos(m,'A',e.t,e.id);else if(e.a==='rreb')cambiarPos(m,'R',e.t,e.id);sel={j:null,rd:null};cerrar();render();
   const k=e.j==='R'?'R'+(e.rd||'?'):e.j;
   if((e.a==='dos'||e.a==='rdos')&&(antes[k]?.dos||0)>=2&&(e.j!=='R'||e.rd)&&!antes[k]?.desc){alarma('Descalificado: '+nomJ(e.j,e.rd),'Es su 3ª exclusión. El equipo juega 2 minutos con uno menos. Toca para cerrar.');return}
   if(e.a==='roj'||e.a==='rroj'){vibrar(300)}
@@ -517,7 +564,7 @@ const NUMW={cero:0,uno:1,u:1,dos:2,dues:2,tres:3,cuatro:4,quatre:4,cinco:5,cinc:
 const ACC=[ // [regex, ours, rival]
  [/\bEXCL\b/,'dos','rdos'],[/\b(roja|vermella|directa)\b/,'roj','rroj'],[/\b(amarilla|groga|tarjeta|targeta)\b/,'ama','rama'],
  [/\b(gol|gool|golazo|mete|marca|anota|transforma)\b/,'gol','rgol'],[/\b(paradas?|parado|parat|aturada|atura)\b/,'par','rpar'],[/\b(fuera|fora|poste|pal|palo|larguero|travesano|falla|fallado|fallo|falla el|erra|falla)\b/,'fue','rfue'],
- [/\b(perdida|perdidas|perdua|perdue)\b/,'per','rper'],[/\b(robo|roba|robatori|recuperacion|recupera|recuperada|recuperacio)\b/,'rob',null]];
+ [/\b(perdida|perdidas|perdua|perdue)\b/,'per','rper'],[/\b(robo|roba|robatori|recuperacion|recupera|recuperada|recuperacio)\b/,'rob',null],[/\b(rebote|rebotes|rebot|rechace|rechazo|rebota)\b/,'reb','rreb']];
 const ZV=[[/\b(extremo|extrem|ala) (izquierdo|izquierda|esquerre|esquerra)\b/,'ei'],[/\b(extremo|extrem|ala) (derecho|derecha|dret|dreta)\b/,'ed'],
  [/\blateral (izquierdo|izquierda|esquerre|esquerra)\b/,'li'],[/\blateral (derecho|derecha|dret|dreta)\b/,'ld'],[/\b(central|centrals)\b/,'ce'],
  [/\b(pivote|pivot)\b/,'pi'],[/\bZ7M\b/,'7m'],[/\b(lejano|lejos|llunya|lluny|exterior|9 metros|nueve metros)\b/,'le'],[/\b(contraataque|contraatac|contra|contrataque|contragol)\b/,'ca']];
@@ -559,7 +606,7 @@ function entenderVoz(texto,m){
   if(x){r.gz=V[x[1]]*3+H[x[3]];s=s.replace(x[0],' ')}
   for(const [re,z] of ZV)if(re.test(s)){r.cz=z;s=s.replace(re,' ');break}
   let a=forzado&&!riv?forzado:null;if(!a)for(const [re,o,rv] of ACC)if(re.test(s)){a=riv?rv:o;if(o==='par'&&riv)a='rpar';break}
-  if(!a)return {ok:false,err:riv&&/ (robo|roba|recupera)/.test(s)?'Los robos del rival no se apuntan: apunta una pérdida nuestra.':'No he entendido la acción (gol, parada, fuera, pérdida, robo, amarilla, dos minutos, roja…)'};
+  if(!a)return {ok:false,err:riv&&/ (robo|roba|recupera)/.test(s)?'Los robos del rival no se apuntan: apunta una pérdida nuestra.':'No he entendido la acción (gol, parada, fuera, pérdida, robo, rebote, amarilla, dos minutos, roja…)'};
   const nums=(s.match(/\b\d+\b/g)||[]);
   const tv=tiempoVideo(m);const def=ALL[a];
   const e={id:uid(),t:Math.floor(tiempo(m)),c:Date.now(),p:tv&&tv.p?tv.p:m.parte,vt:tv?Math.round(tv.vt):null,j:null,rd:null,a,cz:def.tiro?(r.cz||null):null,gz:def.gz&&r.gz!=null?r.gz:null,gk:null};
@@ -580,7 +627,7 @@ function descVoz(r){if(r.pos)return r.pos==='A'?'Empieza nuestro ataque':'Empiez
   return nomJ(e.j,e.rd)+(r.nuevoRival?' (nuevo)':'')+' · '+ALL[e.a].t+(e.cz?' · '+CZN[e.cz]:'')+(e.gz!=null?' · '+GZ[e.gz]:'')+(e.gk&&ALL[e.a].gk?' · portero '+nomJ(e.gk):'')+extra(e)}
 let vozPend=null,vozMsg='',escuchando=false,recog=null;
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-const EJV=['7 gol lateral izquierdo arriba derecha','9 gol contraataque asistencia del 5','11 gol 7 metros abajo izquierda provoca el 4','12 pérdida','3 robo','8 dos minutos','rival 10 gol extremo derecho','parada del 1 rival 8 lejano','rival 5 dos minutos provoca el 7','tiempo muerto','tiempo muerto rival','atacamos','defendemos'];
+const EJV=['7 gol lateral izquierdo arriba derecha','9 gol contraataque asistencia del 5','11 gol 7 metros abajo izquierda provoca el 4','12 pérdida','3 robo','8 dos minutos','rival 10 gol extremo derecho','parada del 1 rival 8 lejano','rival 5 dos minutos provoca el 7','tiempo muerto','tiempo muerto rival','atacamos','defendemos','4 rebote','rival 6 rebote'];
 function vozHTML(m){
   let h=`<div class="voz">`;
   h+=SR?`<button class="mic ${escuchando?'on':''}" data-mic>${escuchando?'Escuchando… habla ahora':'🎤 Toca y habla'}</button>`:`<p class="note">Este navegador no deja usar el micrófono desde la app. Usa la casilla de abajo con el micrófono del teclado.</p>`;
@@ -589,7 +636,7 @@ function vozHTML(m){
   if(vozMsg)h+=`<p class="verr">${esc(vozMsg)}</p>`;
   if(vozPend)h+=`<div class="vprev"><div class="note">He entendido («${esc(vozPend.txt)}»):</div><b>${esc(descVoz(vozPend))}</b><div class="row" style="margin-top:8px"><button class="ora" data-vok>Apuntar</button><button data-vno>Descartar</button></div></div>`;
   h+=`<details class="qd"><summary>Qué decir</summary><p class="note">Primero el dorsal, luego la acción y, si quieres, la zona y la portería. Para el rival, empieza con «rival». Entiende números en palabra y algunas palabras en catalán.</p><ul>${EJV.map(t=>`<li>«${esc(t)}»</li>`).join('')}</ul>
-  <p class="note">Acciones: gol, parada (o tiro parado), fuera, poste, pérdida, robo, amarilla, dos minutos, roja, tiempo muerto. Ataques: «atacamos» o «defendemos». Zonas: extremo, lateral (izquierdo/derecho), central, pivote, 7 metros, lejano, contraataque. Portería: arriba, medio o abajo + izquierda, centro o derecha.</p></details></div>`;
+  <p class="note">Acciones: gol, parada (o tiro parado), fuera, poste, pérdida, robo, rebote, amarilla, dos minutos, roja, tiempo muerto. Ataques: «atacamos» o «defendemos». Zonas: extremo, lateral (izquierdo/derecho), central, pivote, 7 metros, lejano, contraataque. Portería: arriba, medio o abajo + izquierda, centro o derecha.</p></details></div>`;
   return h}
 function vozProcesar(txt){const m=cur();if(!m)return;txt=String(txt||'').trim();if(!txt)return;
   const r=entenderVoz(txt,m);vozMsg='';vozPend=null;
@@ -618,21 +665,23 @@ let ambito='uno';
 const resM=()=>{const id=(S.resSel||{})[S.eq];const m=id&&S.partidos[id];return m&&!m.borrado&&m.eq===S.eq?m:cur()};
 function stats(evs){
   const pj={},rv={};const z=()=>({g:0,t:0});
-  const T={g:0,t:0,rg:0,rt:0,per:0,rob:0,rper:0,cz:{},rcz:{},gz:Array.from({length:9},z),gkz:Array.from({length:9},()=>({p:0,t:0})),gk:{}};
+  const T={g:0,t:0,rg:0,rt:0,per:0,rob:0,rper:0,cz:{},rcz:{},gz:Array.from({length:9},z),gkz:Array.from({length:9},()=>({p:0,t:0})),gk:{},rgk:{},reb:0,rebo:0,rreb:0,rrebo:0};
   for(const e of evs){
     const d=ALL[e.a];if(!d||d.tm)continue;
-    const nuevo=()=>({g:0,t:0,g7:0,t7:0,asi:0,p7:0,p2:0,rob:0,per:0,ama:0,dos:0,roj:0});
+    const nuevo=()=>({g:0,t:0,g7:0,t7:0,asi:0,p7:0,p2:0,rob:0,reb:0,rebo:0,per:0,ama:0,dos:0,roj:0});
     if(e.as&&e.a==='gol')(pj[e.as]??=nuevo()).asi++;
     if(e.p7)(pj[e.p7]??=nuevo()).p7++;
     if(e.pr&&(e.a==='rdos'||e.a==='rroj'))(pj[e.pr]??=nuevo()).p2++;
     if(e.j!=='R'){const s=pj[e.j]??=nuevo();
-      if(e.a==='p7m')s.p7++;if(e.a==='p2m')s.p2++;
+      if(e.a==='p7m')s.p7++;if(e.a==='p2m')s.p2++;if(e.a==='reb'){T.reb++;if(e.ro){s.rebo++;T.rebo++}}
+      if(d.rgk){const g=T.rgk[e.rgk||'?']??={p:0,t:0,p7:0,t7:0};g.t++;if(e.cz==='7m')g.t7++;if(e.a==='par'){g.p++;if(e.cz==='7m')g.p7++}}
       if(d.tiro){s.t++;T.t++;if(e.cz==='7m')s.t7++;const c=T.cz[e.cz||'?']??=z();c.t++;if(e.gz!=null)T.gz[e.gz].t++;
         if(e.a==='gol'){s.g++;T.g++;c.g++;if(e.cz==='7m')s.g7++;if(e.gz!=null)T.gz[e.gz].g++}}
       else if(e.a in s)s[e.a]++;
       if(e.a==='per')T.per++;if(e.a==='rob')T.rob++;
     }else{
-      const r=rv[e.rd||'?']??={g:0,t:0,g7:0,t7:0,per:0,ama:0,dos:0,roj:0};
+      const r=rv[e.rd||'?']??={g:0,t:0,g7:0,t7:0,per:0,reb:0,rebo:0,ama:0,dos:0,roj:0};
+      if(e.a==='rreb'){r.reb++;T.rreb++;if(e.ro){r.rebo++;T.rrebo++}}
       if(d.tiro){T.rt++;r.t++;if(e.cz==='7m')r.t7++;const c=T.rcz[e.cz||'?']??=z();c.t++;if(e.a==='rgol'){T.rg++;c.g++;r.g++;if(e.cz==='7m')r.g7++}}
       if(e.a==='rper'){T.rper++;r.per++}if(e.a==='rama')r.ama++;if(e.a==='rdos')r.dos++;if(e.a==='rroj')r.roj++;
       if(d.gk){const g=T.gk[e.gk||'?']??={p:0,t:0,p7:0,t7:0};g.t++;if(e.cz==='7m')g.t7++;
@@ -657,7 +706,7 @@ function renderRes(){
   <div class="kpis"><div class="kpi"><b>${pct(T.g,T.t)}</b><span>Acierto en tiro (${T.g}/${T.t})</span></div>
   <div class="kpi"><b>${pct(sv.p,sv.t)}</b><span>Paradas del portero (${sv.p}/${sv.t})</span></div>
   <div class="kpi"><b>${pct(T.rg,T.rt)}</b><span>Acierto del rival (${T.rg}/${T.rt})</span></div>
-  <div class="kpi"><b>${T.per} / ${T.rob}</b><span>Pérdidas / robos</span></div></div>`;
+  <div class="kpi"><b>${T.per} / ${T.rob}</b><span>Pérdidas / robos</span></div>${T.reb||T.rreb?`<div class="kpi"><b>${T.reb} / ${T.rreb}</b><span>Rebotes nuestros / del rival (ofensivos: ${T.rebo} / ${T.rrebo})</span></div>`:''}</div>`;
   {const P=posTotal(lista);if(P.A.n||P.R.n){const tt=P.A.s+P.R.s;
     h+=`<h3>Ataques y posesión</h3><div class="kpis"><div class="kpi"><b>${P.A.n} / ${P.R.n}</b><span>Ataques nuestros / del rival</span></div>
     <div class="kpi"><b>${mmss(P.A.s)}</b><span>Tiempo atacando (${pct(P.A.s,tt)})</span></div>
@@ -667,15 +716,18 @@ function renderRes(){
     <div class="kpi"><b>${pct(P.R.g,P.R.n)}</b><span>Ataques del rival acabados en gol (${P.R.g}/${P.R.n})</span></div></div>`}}
   const filas=Object.entries(pj).sort((a,b)=>b[1].g-a[1].g||b[1].t-a[1].t);
   const tem=ambito==='todos',pjs=tem?jugados(lista):{};
-  h+=`<h3>Jugadores</h3><div class="scroll"><table><thead><tr><th>Jugador</th>${tem?'<th>PJ</th>':''}<th>Goles</th>${tem?'<th>Goles/PJ</th>':''}<th>Tiros</th><th>%</th><th>7m</th><th>Asist.</th><th>7m prov.</th><th>2' prov.</th><th>Robos</th><th>Pérd.</th><th>Am.</th><th>2'</th><th>Roja</th></tr></thead><tbody>`+
-    filas.map(([id,s])=>`<tr><td>${esc(nomJ(id))}<div class="bar"><i style="width:${s.t?Math.round(s.g*100/s.t):0}%"></i></div></td>${tem?`<td>${pjs[id]||0}</td>`:''}<td>${s.g}</td>${tem?`<td>${pjs[id]?(s.g/pjs[id]).toFixed(1).replace('.',','):'–'}</td>`:''}<td>${s.t}</td><td>${pct(s.g,s.t)}</td><td>${s.g7}/${s.t7}</td><td>${s.asi}</td><td>${s.p7}</td><td>${s.p2}</td><td>${s.rob}</td><td>${s.per}</td><td>${s.ama}</td><td>${s.dos}</td><td>${s.roj}</td></tr>`).join('')+'</tbody></table></div>';
+  h+=`<h3>Jugadores</h3><div class="scroll"><table><thead><tr><th>Jugador</th>${tem?'<th>PJ</th>':''}<th>Goles</th>${tem?'<th>Goles/PJ</th>':''}<th>Tiros</th><th>%</th><th>7m</th><th>Asist.</th><th>7m prov.</th><th>2' prov.</th><th>Robos</th><th>Reb. (of.)</th><th>Pérd.</th><th>Am.</th><th>2'</th><th>Roja</th></tr></thead><tbody>`+
+    filas.map(([id,s])=>`<tr><td>${esc(nomJ(id))}<div class="bar"><i style="width:${s.t?Math.round(s.g*100/s.t):0}%"></i></div></td>${tem?`<td>${pjs[id]||0}</td>`:''}<td>${s.g}</td>${tem?`<td>${pjs[id]?(s.g/pjs[id]).toFixed(1).replace('.',','):'–'}</td>`:''}<td>${s.t}</td><td>${pct(s.g,s.t)}</td><td>${s.g7}/${s.t7}</td><td>${s.asi}</td><td>${s.p7}</td><td>${s.p2}</td><td>${s.rob}</td><td>${s.reb}${s.rebo?' ('+s.rebo+')':''}</td><td>${s.per}</td><td>${s.ama}</td><td>${s.dos}</td><td>${s.roj}</td></tr>`).join('')+'</tbody></table></div>';
   if(!tem&&m)h+=tramosHTML(m,evs);
   const gk=Object.entries(T.gk);
   if(gk.length)h+=`<h3>Nuestros porteros</h3><div class="scroll"><table><thead><tr><th>Portero</th><th>Paradas</th><th>Tiros</th><th>%</th><th>7m parados</th></tr></thead><tbody>`+
     gk.map(([id,g])=>`<tr><td>${esc(id==='?'?'Sin indicar':nomJ(id))}</td><td>${g.p}</td><td>${g.t}</td><td>${pct(g.p,g.t)}</td><td>${g.p7}/${g.t7}</td></tr>`).join('')+'</tbody></table></div>';
+  const rgk=Object.entries(T.rgk).filter(([d])=>d!=='?'||Object.keys(T.rgk).length>1||!tem);
+  if(!tem&&rgk.length&&rgk.some(([d])=>d!=='?'))h+=`<h3>Porteros rivales</h3><div class="scroll"><table><thead><tr><th>Portero</th><th>Paradas</th><th>Tiros</th><th>%</th><th>7m parados</th></tr></thead><tbody>`+
+    rgk.map(([d,g])=>{const n=(m.rjug||[]).find(r=>r.d===d)?.n;return `<tr><td>${d==='?'?'Sin indicar':'#'+esc(d)+(n?' '+esc(n):'')}</td><td>${g.p}</td><td>${g.t}</td><td>${pct(g.p,g.t)}</td><td>${g.p7}/${g.t7}</td></tr>`}).join('')+'</tbody></table></div>';
   const rf=Object.entries(rv).sort((a,b)=>b[1].g-a[1].g||b[1].t-a[1].t);
-  if(rf.length)h+=`<h3>Rival${ambito==='uno'?' · '+esc(m.rival):'es (por dorsal)'}</h3><div class="scroll"><table><thead><tr><th>Jugador</th><th>Goles</th><th>Tiros</th><th>%</th><th>7m</th><th>Pérd.</th><th>Am.</th><th>2'</th><th>Roja</th></tr></thead><tbody>`+
-    rf.map(([d,s])=>{const n=ambito==='uno'?(m.rjug||[]).find(r=>r.d===d)?.n:'';return `<tr><td>${d==='?'?'Sin dorsal':'#'+esc(d)+(n?' '+esc(n):'')}</td><td>${s.g}</td><td>${s.t}</td><td>${pct(s.g,s.t)}</td><td>${s.g7}/${s.t7}</td><td>${s.per}</td><td>${s.ama}</td><td>${s.dos}</td><td>${s.roj}</td></tr>`}).join('')+'</tbody></table></div>';
+  if(rf.length)h+=`<h3>Rival${ambito==='uno'?' · '+esc(m.rival):'es (por dorsal)'}</h3><div class="scroll"><table><thead><tr><th>Jugador</th><th>Goles</th><th>Tiros</th><th>%</th><th>7m</th><th>Pérd.</th><th>Reb. (of.)</th><th>Am.</th><th>2'</th><th>Roja</th></tr></thead><tbody>`+
+    rf.map(([d,s])=>{const n=ambito==='uno'?(m.rjug||[]).find(r=>r.d===d)?.n:'';return `<tr><td>${d==='?'?'Sin dorsal':'#'+esc(d)+(n?' '+esc(n):'')}</td><td>${s.g}</td><td>${s.t}</td><td>${pct(s.g,s.t)}</td><td>${s.g7}/${s.t7}</td><td>${s.per}</td><td>${s.reb}${s.rebo?' ('+s.rebo+')':''}</td><td>${s.ama}</td><td>${s.dos}</td><td>${s.roj}</td></tr>`}).join('')+'</tbody></table></div>';
   const mapaC=(o,tit)=>`<div class="hm"><div class="lbl">${tit}</div><div class="court">${courtSVG}<div class="cz">${CZ.map(([k,t])=>{const c=o[k]||{g:0,t:0};return `<button tabindex="-1" style="background:rgba(255,106,19,${c.t?.15+.6*c.g/c.t:0})"><b>${c.g}/${c.t}</b>${t}</button>`}).join('')}</div></div></div>`;
   h+=`<h3>Mapa de tiro (goles / tiros)</h3><div class="maps">${mapaC(T.cz,'Nuestro equipo')}${mapaC(T.rcz,'Rival')}</div>`;
   const mapaG=(arr,tit,f)=>`<div class="hm"><div class="lbl">${tit}</div><div class="goal"><div class="gz">${arr.map(f).join('')}</div></div></div>`;
@@ -716,11 +768,11 @@ function csvStats(lista){
   fila([]);
   fila(['JUGADORES']);
   const tem=ambito==='todos',pjs=tem?jugados(lista):{};
-  fila(['Dorsal','Nombre',...(tem?['PJ']:[]),'Goles',...(tem?['Goles/PJ']:[]),'Tiros','% acierto','Goles 7m','Tiros 7m','Tiros parados','Fuera/poste','Asistencias','7m prov.',"2' prov.",'Robos','Pérdidas','Amarillas','2 minutos','Rojas']);
+  fila(['Dorsal','Nombre',...(tem?['PJ']:[]),'Goles',...(tem?['Goles/PJ']:[]),'Tiros','% acierto','Goles 7m','Tiros 7m','Tiros parados','Fuera/poste','Asistencias','7m prov.',"2' prov.",'Robos','Rebotes','Rebotes ofensivos','Pérdidas','Amarillas','2 minutos','Rojas']);
   const pf={};for(const e of evs){if(e.j==='R')continue;const o=pf[e.j]??={par:0,fue:0};if(e.a==='par')o.par++;if(e.a==='fue')o.fue++}
   const js=Object.keys(pj).map(id=>({id,j:jugador(id),s:pj[id]})).sort((a,b)=>(+(a.j?.dorsal)||999)-(+(b.j?.dorsal)||999));
-  for(const {id,j,s} of js)fila([j?+j.dorsal||j.dorsal:'',j?j.nombre:'(borrado)',...(tem?[pjs[id]||0]:[]),s.g,...(tem?[pjs[id]?Math.round(s.g*10/pjs[id])/10:'']:[]),s.t,P(s.g,s.t),s.g7,s.t7,pf[id]?.par||0,pf[id]?.fue||0,s.asi,s.p7,s.p2,s.rob,s.per,s.ama,s.dos,s.roj]);
-  fila(['','TOTAL',...(tem?['']:[]),T.g,...(tem?['']:[]),T.t,P(T.g,T.t),'','','','','','','',T.rob,T.per]);
+  for(const {id,j,s} of js)fila([j?+j.dorsal||j.dorsal:'',j?j.nombre:'(borrado)',...(tem?[pjs[id]||0]:[]),s.g,...(tem?[pjs[id]?Math.round(s.g*10/pjs[id])/10:'']:[]),s.t,P(s.g,s.t),s.g7,s.t7,pf[id]?.par||0,pf[id]?.fue||0,s.asi,s.p7,s.p2,s.rob,s.reb,s.rebo,s.per,s.ama,s.dos,s.roj]);
+  fila(['','TOTAL',...(tem?['']:[]),T.g,...(tem?['']:[]),T.t,P(T.g,T.t),'','','','','','','',T.rob,T.reb,T.rebo,T.per]);
   if(!tem&&m){fila([]);fila(['PARCIALES','Nosotros','Rival','Parcial']);const d=durP(m);const tr={};
     for(const e of evs){if(e.a!=='gol'&&e.a!=='rgol')continue;const half=(e.p||(e.t>=d?2:1));const k1=half+'ª parte';let k=Math.floor(e.t/600);
       if(half===1&&e.t>=d)k=Math.floor((d-1)/600);if(half===2&&e.t<d)k=Math.floor(d/600);const k2=(k*10)+"'-"+Math.min(2*d/60,(k+1)*10)+"'";
@@ -729,8 +781,10 @@ function csvStats(lista){
     for(const k of ks){const o=tr[k]||[0,0];fila([k,o[0],o[1],o[0]-o[1]])}}
   fila([]);fila(['PORTEROS']);fila(['Dorsal','Nombre','Paradas','Tiros recibidos','% paradas','Paradas 7m','7m recibidos']);
   for(const [id,g] of Object.entries(T.gk)){const j=jugador(id);fila([j?+j.dorsal||j.dorsal:'',j?j.nombre:'Sin indicar',g.p,g.t,P(g.p,g.t),g.p7,g.t7])}
-  fila([]);fila(['RIVAL']);fila(['Dorsal','Nombre','Goles','Tiros','% acierto','Goles 7m','Tiros 7m','Pérdidas','Amarillas','2 minutos','Rojas']);
-  for(const [d,r] of Object.entries(rv).sort((a,b)=>(+a[0]||999)-(+b[0]||999))){const n=ambito==='uno'&&m?(m.rjug||[]).find(x=>x.d===d)?.n:'';fila([d==='?'?'Sin dorsal':+d||d,n||'',r.g,r.t,P(r.g,r.t),r.g7,r.t7,r.per,r.ama,r.dos,r.roj])}
+  if(ambito==='uno'&&m&&Object.keys(T.rgk).some(d=>d!=='?')){fila([]);fila(['PORTEROS RIVALES']);fila(['Dorsal','Nombre','Paradas','Tiros recibidos','% paradas','Paradas 7m','7m recibidos']);
+    for(const [d,g] of Object.entries(T.rgk))fila([d==='?'?'':+d||d,d==='?'?'Sin indicar':(m.rjug||[]).find(x=>x.d===d)?.n||'',g.p,g.t,P(g.p,g.t),g.p7,g.t7])}
+  fila([]);fila(['RIVAL']);fila(['Dorsal','Nombre','Goles','Tiros','% acierto','Goles 7m','Tiros 7m','Pérdidas','Rebotes','Rebotes ofensivos','Amarillas','2 minutos','Rojas']);
+  for(const [d,r] of Object.entries(rv).sort((a,b)=>(+a[0]||999)-(+b[0]||999))){const n=ambito==='uno'&&m?(m.rjug||[]).find(x=>x.d===d)?.n:'';fila([d==='?'?'Sin dorsal':+d||d,n||'',r.g,r.t,P(r.g,r.t),r.g7,r.t7,r.per,r.reb,r.rebo,r.ama,r.dos,r.roj])}
   {const PO=posTotal(lista),tt=PO.A.s+PO.R.s;fila([]);fila(['ATAQUES','Ataques','Tiempo (min:seg)','% del tiempo','Duración media (seg)','Goles','% ataques con gol']);
     for(const [k,n] of [['A','Nosotros (atacando)'],['R','Rival (defendiendo)']]){const x=PO[k];fila([n,x.n,mmss(x.s),P(x.s,tt),x.n?Math.round(x.s/x.n):'',x.g,P(x.g,x.n)])}}
   fila([]);fila(['ZONAS DE TIRO','Nuestros goles','Nuestros tiros','% nuestro','Goles rival','Tiros rival','% rival']);
@@ -796,7 +850,7 @@ function renderEq(){
   <label class="lbl" style="display:block">Duración de cada parte (minutos)<input id="edur" type="number" inputmode="numeric" min="5" max="45" value="${esc(eq.dur||30)}"></label>
   <h3>Jugadores (${js.length})</h3><p class="note">Marca "Portero" en los porteros: así salen en las paradas.</p>
   ${js.map(j=>`<div class="prow" data-id="${esc(j.id)}"><input aria-label="Dorsal" inputmode="numeric" data-f="dorsal" value="${esc(j.dorsal)}"><input aria-label="Nombre" data-f="nombre" value="${esc(j.nombre)}"><label><input type="checkbox" data-f="portero" ${j.portero?'checked':''}>Portero</label><button data-rm aria-label="Quitar">✕</button></div>`).join('')}
-  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 25</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
+  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 26</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
   $('salir').onclick=salir;
   $('recargar').onclick=async()=>{$('diag').textContent='Cargando…';let ok=false;
     if(!sb){$('diag').textContent='No se ha cargado la conexión (supabase.js).';return}

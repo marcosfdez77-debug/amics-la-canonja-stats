@@ -55,6 +55,7 @@ h2{font-size:32px}h3{font-size:20px;margin:18px 0 8px}
 .rcf input[type=checkbox]{width:24px;min-height:24px}.rcf .rcd{min-height:38px;padding:4px 8px;text-align:center}
 .gkbar{max-width:760px;margin:8px auto 0;display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:center}.gkbar[hidden]{display:none}.gkbar span{font-size:14px;font-weight:600;opacity:.9}
 .gkbar button{background:#04254f;color:#fff;border:2px solid #ffffff33;min-height:40px;padding:4px 12px;font-size:14px}.gkbar button b{font:800 20px/1 "Barlow Condensed",sans-serif}.gkbar button.on{background:#fff;color:var(--blue);border-color:var(--or)}
+.gkbar.rgk{margin-top:4px}.gkbar.rgk button.on{background:var(--or);color:#fff;border-color:#fff}#sh .pl.riv.on{box-shadow:0 0 0 3px var(--ink) inset}
 .gkfix{display:flex;flex-direction:column}.gfr{display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}.gfr>span:nth-child(2){flex:1;font-size:14px;line-height:1.2}.gfr .m{width:44px;color:var(--mut);font-variant-numeric:tabular-nums}
 .gfr button{min-height:40px;min-width:44px;font-weight:800}.gfr button.on{background:var(--or);color:#fff}.gfr .ht{font-size:12px;font-weight:600;min-width:0;padding:4px 6px}
 .tmrow{max-width:760px;margin:8px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -81,7 +82,7 @@ h2{font-size:32px}h3{font-size:20px;margin:18px 0 8px}
 .pl.riv{background:var(--or);color:#fff}.pl.riv.on{border-color:var(--ink)}
 .acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .ac{font-weight:700;min-height:52px}
-.ac.s7{border:2px dashed #ffffff88}.ac.p{background:#6a3fb5;color:#fff}.ac.g{background:var(--ok);color:#fff}.ac.b{background:var(--blue2);color:#fff}.ac.y{background:var(--yel);color:#1a1400}.ac.x{background:var(--red);color:#fff}
+.ac.r{background:#0f7c8c;color:#fff}.ac.s7{border:2px dashed #ffffff88}.ac.p{background:#6a3fb5;color:#fff}.ac.g{background:var(--ok);color:#fff}.ac.b{background:var(--blue2);color:#fff}.ac.y{background:var(--yel);color:#1a1400}.ac.x{background:var(--red);color:#fff}
 .hint{color:var(--mut);font-size:15px;padding:10px 0}
 .gkpick{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:15px}
 .gkpick button{min-height:36px;padding:4px 10px;font-weight:700}.gkpick button.on{background:var(--or);color:#fff}
@@ -187,6 +188,7 @@ th{font-size:13px;color:var(--mut);font-weight:600}
     </div>
     <div class="posrow" id="posrow" hidden><button id="posA" data-pos="A"><b>Atacamos</b><small></small></button><button id="posR" data-pos="R"><b>Defendemos</b><small></small></button></div>
     <div class="gkbar" id="gkbar" hidden></div>
+    <div class="gkbar rgk" id="rgkbar" hidden></div>
     <div class="tmrow" id="tmrow"></div>
     <div class="tmbox" id="tmbox" hidden role="status"><b></b><small>Toca para cerrar</small></div>
     <div class="excl" id="excl"></div>
@@ -219,8 +221,8 @@ th{font-size:13px;color:var(--mut);font-weight:600}
 <label>Email<input id="lmail" type="email" autocomplete="username" required></label>
 <label>Contraseña<input id="lpass" type="password" autocomplete="current-password" required></label>
 <button class="ora" id="lbtn">Entrar</button><div class="err" id="lerr" role="alert"></div></form></div>
-<script src="supabase.js?v=25"></script>
-<script src="config.js?v=25"></script>
-<script src="app.js?v=25"></script>
+<script src="supabase.js?v=26"></script>
+<script src="config.js?v=26"></script>
+<script src="app.js?v=26"></script>
 </body>
 </html>
