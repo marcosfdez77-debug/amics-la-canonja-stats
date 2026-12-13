@@ -853,7 +853,7 @@ function renderEq(){
   <label class="lbl" style="display:block">Duración de cada parte (minutos)<input id="edur" type="number" inputmode="numeric" min="5" max="45" value="${esc(eq.dur||30)}"></label>
   <h3>Jugadores (${js.length})</h3><p class="note">Marca "Portero" en los porteros: así salen en las paradas.</p>
   ${js.map(j=>`<div class="prow" data-id="${esc(j.id)}"><input aria-label="Dorsal" inputmode="numeric" data-f="dorsal" value="${esc(j.dorsal)}"><input aria-label="Nombre" data-f="nombre" value="${esc(j.nombre)}"><label><input type="checkbox" data-f="portero" ${j.portero?'checked':''}>Portero</label><button data-rm aria-label="Quitar">✕</button></div>`).join('')}
-  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 27</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
+  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión ${VER}</p><button id="buscaract" class="ora">Buscar actualización de la app</button> <button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
   $('salir').onclick=salir;
   $('recargar').onclick=async()=>{$('diag').textContent='Cargando…';let ok=false;
     if(!sb){$('diag').textContent='No se ha cargado la conexión (supabase.js).';return}
@@ -977,6 +977,19 @@ function render(){escucharEv();renderLive();tick();if(vista==='resumen')renderRe
 let tt;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2200)}
 render();
 entrar();
+// ---------- app updates: detect a new version and reload ----------
+const VER=(document.querySelector('script[src*="app.js"]')?.src.match(/v=(\w+)/)||[])[1]||'?';
+async function verRemota(){const r=await fetch('./index.html?nc='+Date.now(),{cache:'no-store'});const t=await r.text();return (t.match(/app\.js\?v=(\w+)/)||[])[1]||null}
+async function forzarAct(){try{const rs=await navigator.serviceWorker?.getRegistrations?.()||[];for(const r of rs)await r.unregister();for(const k of await caches.keys())await caches.delete(k)}catch(e){}
+  location.replace(location.pathname+'?act='+Date.now())}
+async function buscarAct(manual){let v=null;try{v=await verRemota()}catch(e){if(manual)toast('Sin conexión: no se puede comprobar');return}
+  if(v&&v!==VER){if(manual){toast('Actualizando a la versión '+v+'…');setTimeout(forzarAct,600)}else avisoAct(v)}
+  else if(manual)toast('Ya tienes la última versión ('+VER+')')}
+function avisoAct(v){let b=document.getElementById('avact');if(!b){b=document.createElement('button');b.id='avact';b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:84px;z-index:99;background:#ff6a13;color:#fff;border:0;border-radius:12px;padding:12px 18px;font:700 16px system-ui;box-shadow:0 4px 16px #0006';b.onclick=forzarAct;document.body.appendChild(b)}b.textContent='Hay versión nueva ('+v+'): toca para actualizar'}
+document.addEventListener('click',e=>{if(e.target.closest('#buscaract'))buscarAct(true)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){buscarAct(false);navigator.serviceWorker?.getRegistration?.().then(r=>r&&r.update()).catch(()=>{})}});
+setTimeout(()=>buscarAct(false),3000);setInterval(()=>buscarAct(false),120000);
+if(location.search.includes('act='))history.replaceState(null,'',location.pathname);
 if('serviceWorker' in navigator){let rec=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rec)return;rec=true;location.reload()});
   navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}
 }
