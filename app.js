@@ -335,6 +335,8 @@ function renderLive(){
     h+=`<div class="lbl">2. ¿Qué ha hecho ${esc(nomJ(sel.j,sel.rd))}?</div>`;
     if(sel.j==='R'&&gks.length)h+=`<div class="gkpick" style="margin-bottom:8px">Nuestro portero: ${gks.map(g=>`<button data-gk="${esc(g.id)}" class="${m.gk===g.id?'on':''}">#${esc(g.dorsal)} ${esc(g.nombre)}</button>`).join('')}</div>`;
     h+=`<div class="acts">${Object.entries(set).map(([k,v])=>`<button class="ac ${v.c}" data-a="${k}">${v.t}</button>`).join('')}</div>`;
+    // 7 m throw in one tap: scored, saved or missed
+    h+=`<div class="lbl">Lanzamiento de 7 m</div><div class="acts">${(sel.j==='R'?[['rgol','Gol de 7 m','x'],['rpar','7 m parado','g'],['rfue','7 m fuera','']]:[['gol','Gol de 7 m','g'],['par','7 m parado','b'],['fue','7 m fuera','']]).map(([k,t,c])=>`<button class="ac ${c} s7" data-a="${k}" data-z7>${t}</button>`).join('')}</div>`;
   }else h+=`<p class="hint"><button data-vid style="float:right;margin-left:8px">${m.video?'Vídeo puesto':'Añadir vídeo'}</button>Los tiros del rival se apuntan tocando su dorsal (o R). Así salen también las paradas de nuestro portero.</p>`;
   $('live').innerHTML=h+logHTML(m,evs);
 }
@@ -367,6 +369,7 @@ $('live').addEventListener('click',ev=>{
   if(b.dataset.a){const a=b.dataset.a,def=ALL[a];
     const tv=tiempoVideo(m);
     const e={id:uid(),t:Math.floor(tiempo(m)),c:Date.now(),p:tv&&tv.p?tv.p:m.parte,vt:tv?Math.round(tv.vt):null,j:sel.j,rd:sel.j==='R'?sel.rd:null,a,cz:null,gz:null,gk:def.gk?(m.gk||porteros()[0]?.id||null):null};
+    if('z7' in b.dataset){e.cz='7m';def.gz?pedirPorteria(e):despuesTiro(e);return}
     if(def.tiro)pedirZona(e);else if(e.a==='rdos'||e.a==='rroj')pedirQuien(e,'pr');else anotar(e);return}
   if(b.id==='undo'){const my=mio(m.id);const e=my.ev.pop();if(!e)return;tocaV(m.id);render();toast('Borrado: '+nomJ(e.j,e.rd)+' · '+(ALL[e.a]?.t||''));return}
   if(b.dataset.del){const id=b.dataset.del,my=mio(m.id);
@@ -470,7 +473,7 @@ function pedirZona(e){
     if('cz' in b.dataset){e.cz=b.dataset.cz||null;def.gz?pedirPorteria(e):despuesTiro(e)}};
 }
 function pedirPorteria(e){
-  $('sh').innerHTML=`<h2>¿Por dónde iba a portería?</h2><div class="goal"><div class="gz">${GZ.map((t,i)=>`<button data-gz="${i}">${t}</button>`).join('')}</div></div><button class="skip" data-gz="">Saltar</button><button class="skip" data-x>Cancelar</button>`;
+  $('sh').innerHTML=`<h2>¿Por dónde iba a portería?</h2><div class="goal"><div class="gz">${GZ.map((t,i)=>`<button data-gz="${i}">${t}</button>`).join('')}</div></div><button class="skip" data-gz="">Saltar</button><button class="skip" data-x>Cancelar</button>`;abrir();
   $('sh').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;
     if('x' in b.dataset){cerrar();return}
     if('gz' in b.dataset){e.gz=b.dataset.gz===''?null:+b.dataset.gz;despuesTiro(e)}};
@@ -487,7 +490,7 @@ const NUMW={cero:0,uno:1,u:1,dos:2,dues:2,tres:3,cuatro:4,quatre:4,cinco:5,cinc:
  treinta:30,trenta:30,cuarenta:40,quaranta:40,cincuenta:50,cinquanta:50,sesenta:60,seixanta:60,setenta:70,setanta:70,ochenta:80,vuitanta:80,noventa:90,noranta:90};
 const ACC=[ // [regex, ours, rival]
  [/\bEXCL\b/,'dos','rdos'],[/\b(roja|vermella|directa)\b/,'roj','rroj'],[/\b(amarilla|groga|tarjeta|targeta)\b/,'ama','rama'],
- [/\b(gol|gool|golazo)\b/,'gol','rgol'],[/\b(paradas?|parado|parat|aturada|atura)\b/,'par','rpar'],[/\b(fuera|fora|poste|pal|palo|larguero|travesano)\b/,'fue','rfue'],
+ [/\b(gol|gool|golazo|mete|marca|anota|transforma)\b/,'gol','rgol'],[/\b(paradas?|parado|parat|aturada|atura)\b/,'par','rpar'],[/\b(fuera|fora|poste|pal|palo|larguero|travesano|falla|fallado|fallo|falla el|erra|falla)\b/,'fue','rfue'],
  [/\b(perdida|perdidas|perdua|perdue)\b/,'per','rper'],[/\b(robo|roba|robatori|recuperacion|recupera|recuperada|recuperacio)\b/,'rob',null]];
 const ZV=[[/\b(extremo|extrem|ala) (izquierdo|izquierda|esquerre|esquerra)\b/,'ei'],[/\b(extremo|extrem|ala) (derecho|derecha|dret|dreta)\b/,'ed'],
  [/\blateral (izquierdo|izquierda|esquerre|esquerra)\b/,'li'],[/\blateral (derecho|derecha|dret|dreta)\b/,'ld'],[/\b(central|centrals)\b/,'ce'],
@@ -767,7 +770,7 @@ function renderEq(){
   <label class="lbl" style="display:block">Duración de cada parte (minutos)<input id="edur" type="number" inputmode="numeric" min="5" max="45" value="${esc(eq.dur||30)}"></label>
   <h3>Jugadores (${js.length})</h3><p class="note">Marca "Portero" en los porteros: así salen en las paradas.</p>
   ${js.map(j=>`<div class="prow" data-id="${esc(j.id)}"><input aria-label="Dorsal" inputmode="numeric" data-f="dorsal" value="${esc(j.dorsal)}"><input aria-label="Nombre" data-f="nombre" value="${esc(j.nombre)}"><label><input type="checkbox" data-f="portero" ${j.portero?'checked':''}>Portero</label><button data-rm aria-label="Quitar">✕</button></div>`).join('')}
-  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 21</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
+  <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión 22</p><button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
   $('salir').onclick=salir;
   $('recargar').onclick=async()=>{$('diag').textContent='Cargando…';let ok=false;
     if(!sb){$('diag').textContent='No se ha cargado la conexión (supabase.js).';return}
