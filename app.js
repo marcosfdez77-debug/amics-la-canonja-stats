@@ -748,7 +748,7 @@ function renderRes(){
   ${mapaG(T.gkz,'Nuestro portero (paradas / tiros)',c=>`<button tabindex="-1" style="background:rgba(${c.t&&c.p/c.t<.3?'215,38,61':'10,79,163'},${c.t?.15+.5*(c.t-c.p)/c.t:0})"><b>${c.p}/${c.t}</b>${c.t?pct(c.p,c.t):''}</button>`)}</div>`;
   if(ambito==='uno'){let a=0,b=0;
     h+=`<h3>Cronología</h3><ul class="log">`+evs.map(e=>{if(e.a==='gol')a++;if(e.a==='rgol')b++;return `<li><span class="m">${mmss(e.t)}</span><span class="tx">${esc(nomJ(e.j,e.rd))} · ${esc(ALL[e.a]?.t||'')}${e.cz?' · '+esc(CZN[e.cz]):''}${esc(extra(e,evs))}</span><span class="s">${a}-${b}</span>${e.vt!=null&&m.video?`<button data-vt="${e.vt}" aria-label="Ver en el vídeo">▶</button>`:''}</li>`}).join('')+'</ul>';}
-  h+=`<h3>Compartir</h3><div class="row"><button class="ora" id="pdfrep">PDF del informe (enviar o guardar)</button><button class="pri" id="csvst">Excel de estadísticas</button><button id="csv">Excel jugada a jugada</button><button id="cp">Copiar resumen</button><a class="chip" style="background:#25d366;color:#fff;padding:12px 16px;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(texto(lista,pj,T))}" target="_blank" rel="noopener">Enviar por WhatsApp</a></div>`;
+  h+=`<h3>Compartir</h3><div class="row">${ambito==='uno'?'<button class="ora" id="pdfjug">Informe para jugadores (PDF)</button>':''}<button class="ora" id="pdfrep">PDF del informe (enviar o guardar)</button><button class="pri" id="csvst">Excel de estadísticas</button><button id="csv">Excel jugada a jugada</button><button id="cp">Copiar resumen</button><a class="chip" style="background:#25d366;color:#fff;padding:12px 16px;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(texto(lista,pj,T))}" target="_blank" rel="noopener">Enviar por WhatsApp</a></div>`;
   $('res').innerHTML=h;
 }
 // matches played: called up, or with any action of the player
@@ -815,6 +815,7 @@ $('res').addEventListener('click',async ev=>{
   if(b.dataset.vt){vidIr(+b.dataset.vt-5);return}
   const m=resM();const lista=listaRes();
   if(b.id==='pdfrep'){pdfInforme();return}
+  if(b.id==='pdfjug'){pdfJugadores();return}
   if(b.id==='csv'||b.id==='csvst'){const data=b.id==='csv'?csv(lista):csvStats(lista);const name=(ambito==='uno'&&m?EQ[S.eq]+'_'+m.rival.replace(/[^\wÀ-ÿ]+/g,'_')+'_'+m.fecha:'temporada_'+EQ[S.eq])+(b.id==='csv'?'_jugadas':'_estadisticas')+'.csv';
     try{const url=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)}
     catch(e){try{await navigator.clipboard.writeText(data);toast('No se pudo descargar: copiado al portapapeles')}catch(_){toast('No se pudo descargar en este navegador')}}}
@@ -995,6 +996,92 @@ function informeClon(){const res=$('res').cloneNode(true);res.removeAttribute('i
   const d=new Date(),w=document.createElement('div');w.innerHTML=`<div class="phead"><img src="escudo.png" alt=""><div><b>Amics La Canonja · ${EQ[S.eq]}</b><br><small>Informe generado el ${d.toLocaleDateString('es-ES')} a las ${d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})}</small></div></div>`;w.appendChild(res);return w}
 const nombreInf=()=>{const m=resM();return 'Informe_'+EQ[S.eq]+(ambito==='uno'&&m?'_'+m.rival.replace(/[^\wÀ-ÿ]+/g,'_')+'_'+m.fecha:'_temporada')};
 // real PDF file: draw the report with html2canvas, cut it into A4 pages at block edges, then share it (WhatsApp, Files) or download it
+// ---------- «Informe para jugadores»: designed 3-page PDF of one match ----------
+function ijDatos(m){const evs=eventos(m.id),{pj,rv,T}=stats(evs),d=durP(m),n=Math.ceil(2*d/600);
+  const tr=Array.from({length:n},()=>[0,0]),P=[[0,0],[0,0]];
+  for(const e of evs){if(e.a!=='gol'&&e.a!=='rgol')continue;const i=e.a==='gol'?0:1;const half=(e.p||(e.t>=d?2:1))===2?1:0;P[half][i]++;
+    let k=Math.floor(e.t/600);if(half===0&&e.t>=d)k=Math.floor((d-1)/600);if(half===1&&e.t<d)k=Math.floor(d/600);tr[Math.max(0,Math.min(n-1,k))][i]++}
+  const cnt=a=>evs.filter(e=>e.a===a).length;const sum=(o,f)=>Object.values(o).reduce((x,s)=>x+(s[f]||0),0);
+  const ps=posStats(m,evs);const vals={};for(const [id,s] of Object.entries(pj))vals[id]=valor(s);
+  return {evs,pj,rv,T,d,tr,P,cnt,sum,ps,vals}}
+function informeJugadoresHTML(m){const D=ijDatos(m),{pj,rv,T,tr,P,cnt,sum,ps,vals}=D;const eq=equipo(),nos=eq.nombre||'Amics La Canonja',riv=m.rival;
+  const L=m.casa!==false;const [izq,der]=L?[nos,riv]:[riv,nos];const sc=(a,b)=>L?a+'-'+b:b+'-'+a;
+  const fecha=(m.fecha||'').split('-').reverse().join('/');const pie=`${esc(izq)} ${L?T.g:T.rg}-${L?T.rg:T.g} ${esc(der)} · ${fecha}`;
+  const pc=(a,b)=>b?(Math.round(a*1000/b)/10).toString().replace('.',',')+'%':'—';
+  const res=T.g>T.rg?['VICTORIA','#16a34a']:T.g<T.rg?['DERROTA','#dc2626']:['EMPATE','#64748b'];
+  let mt=-1e9,mk=0;tr.forEach((x,k)=>{if(x[0]-x[1]>mt){mt=x[0]-x[1];mk=k}});
+  const gol=Object.entries(pj).sort((a,b)=>b[1].g-a[1].g)[0];const mvp=Object.entries(vals).sort((a,b)=>b[1]-a[1])[0];
+  const lim=k=>Math.min(2*D.d,(k+1)*600)/60;
+  const resumen=`Diferencia final de ${Math.abs(T.g-T.rg)} gol${Math.abs(T.g-T.rg)===1?'':'es'}. Al descanso ${sc(P[0][0],P[0][1])} y la segunda parte terminó ${sc(P[1][0],P[1][1])}.`;
+  const resumen2=[tr.some(x=>x[0]||x[1])?`Mejor tramo: ${mk*10}-${lim(mk)} (${tr[mk][0]}-${tr[mk][1]}).`:'',gol&&gol[1].g?`Máximo goleador: ${esc(nomCompleto(gol[0]))} con ${gol[1].g} goles.`:'',mvp?`Mejor valoración: ${esc(nomCompleto(mvp[0]))} (${vfmt(mvp[1])}).`:''].join(' ');
+  const svOur=cnt('rpar'),svRiv=cnt('par'),g7=sum(pj,'g7'),t7=sum(pj,'t7');
+  const kpi=(t,v,s)=>`<div class="kp"><span>${t}</span><b>${v}</b><small>${s}</small></div>`;
+  let h=`<div class="ijpage"><div class="ban"><div class="bt">INFORME DEL PARTIDO · ${esc(EQ[S.eq].toUpperCase())} · ${fecha}</div>
+   <div class="bs"><div><b>${esc(izq)}</b><small>Local</small></div><div class="num">${L?T.g:T.rg} – ${L?T.rg:T.g}</div><div class="r"><b>${esc(der)}</b><small>Visitante</small></div></div>
+   <div class="bl"><i style="background:${res[1]}">${res[0]}</i>${resumen}</div><div class="bl">${resumen2}</div></div>
+   <div class="kps">${kpi('Acierto en el tiro',pc(T.g,T.t),'Rival: '+pc(T.rg,T.rt))}${kpi('Paradas porteros',pc(svOur,svOur+T.rg),'Rival: '+pc(svRiv,svRiv+T.g))}${kpi('Ataques con gol',ps.A.n?pc(ps.A.g,ps.A.n):'—','Rival: '+(ps.R.n?pc(ps.R.g,ps.R.n):'—'))}${kpi('Goles de 7 m',g7,'de '+t7+' lanzados')}${kpi('Pérdidas',T.per,'Rival: '+T.rper)}</div>`;
+  // face to face
+  const tt=ps.A.s+ps.R.s;const filas=[['Goles',T.g,T.rg,1],['Tiros',T.t,T.rt,1],['% acierto',T.t?T.g/T.t*100:0,T.rt?T.rg/T.rt*100:0,1,1],['Paradas del portero',svOur,svRiv,1],
+    ['% paradas',svOur+T.rg?svOur/(svOur+T.rg)*100:0,svRiv+T.g?svRiv/(svRiv+T.g)*100:0,1,1],['Ataques con gol',ps.A.n?ps.A.g/ps.A.n*100:0,ps.R.n?ps.R.g/ps.R.n*100:0,1,1],
+    ['Tiempo en ataque',tt?ps.A.s/tt*100:0,tt?ps.R.s/tt*100:0,1,1],['Goles de 7 m',g7,sum(rv,'g7'),1],['Rebotes',T.reb,T.rreb,1],['1x1 ganados',sum(pj,'d1g'),sum(rv,'d1g'),1],
+    ['Faltas en ataque provocadas',sum(pj,'pfa'),sum(rv,'pfa'),1],['Pérdidas',T.per,T.rper,0],['Exclusiones de 2\'',cnt('dos'),cnt('rdos'),0]].filter(f=>f[1]||f[2]);
+  const fv=(v,p)=>p?(Math.round(v*10)/10).toString().replace('.',',')+'%':v;
+  h+=`<div class="box"><h2>Cara a cara</h2><p class="sub">El lado resaltado es el equipo que gana cada apartado.</p><div class="cah"><span>${esc(nos.toUpperCase())}</span><span class="o">${esc(riv.toUpperCase())}</span></div>`+
+   filas.map(([t,a,b,mejor,p])=>{const gA=mejor?a>b:a<b,gB=mejor?b>a:b<a;const w=a+b?a/(a+b)*100:50;
+    return `<div class="car"><b class="${gA?'win':''}">${fv(a,p)}</b><div class="cb"><small>${t}</small><div class="ct"><i style="width:${w}%;background:${gA?'#2563eb':'#b9cdf7'}"></i><i style="width:${100-w}%;background:${gB?'#f97316':'#fdd4b5'}"></i></div></div><b class="o ${gB?'win':''}">${fv(b,p)}</b></div>`}).join('')+`</div>`;
+  // score evolution
+  {const W=700,H=180,n=tr.length;let a=0,b=0;const pts=[[0,0]];tr.forEach(x=>{a+=x[0];b+=x[1];pts.push([a,b])});const mx=Math.max(5,...pts.flat());
+   const X=i=>40+i*(W-60)/n,Y=v=>H-20-v*(H-40)/mx;const line=(k,c)=>`<polyline fill="none" stroke="${c}" stroke-width="3" points="${pts.map((p,i)=>X(i)+','+Y(p[k])).join(' ')}"/>`+pts.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p[k])}" r="4" fill="#fff" stroke="${c}" stroke-width="2"/>`).join('');
+   const half=Math.round(n/2);let g='';for(let v=0;v<=mx;v+=mx>20?10:5)g+=`<line x1="40" x2="${W-20}" y1="${Y(v)}" y2="${Y(v)}" stroke="#e5e7eb"/><text x="30" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+   const lbl=pts.map((p,i)=>i?`<text x="${X(i)}" y="${Math.min(Y(p[0]),Y(p[1]))-9}" text-anchor="middle" font-weight="700">${L?p[0]+'-'+p[1]:p[1]+'-'+p[0]}</text>`:'').join('')+pts.map((p,i)=>`<text x="${X(i)}" y="${H-4}" text-anchor="middle">${i*10}'</text>`).join('');
+   const pmx=Math.max(1,...tr.map(x=>Math.abs(x[0]-x[1])));
+   const bars=tr.map((x,i)=>{const v=x[0]-x[1],hh=v*28/pmx,cx=(X(i)+X(i+1))/2;return `<rect x="${cx-22}" y="${v>=0?40-hh:40}" width="44" height="${Math.max(2,Math.abs(hh))}" fill="${v>0?'#16a34a':v<0?'#dc2626':'#94a3b8'}"/><text x="${cx}" y="${v>=0?36-hh:54+Math.abs(hh)}" text-anchor="middle" font-weight="700">${v>0?'+':''}${v}</text>`}).join('');
+   h+=`<div class="box"><h2>Evolución del marcador</h2><p class="sub">Resultado acumulado cada 10 minutos y parcial de cada tramo. <span style="color:#2563eb">●</span> ${esc(nos)} <span style="color:#f97316">●</span> ${esc(riv)}</p>
+   <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-size="11" fill="#334155">${g}<line x1="${X(half)}" x2="${X(half)}" y1="10" y2="${H-20}" stroke="#2563eb" stroke-dasharray="4 4"/><text x="${X(half)+6}" y="20">Descanso</text>${line(1,'#f97316')}${line(0,'#2563eb')}${lbl}</svg>
+   <p class="sub" style="margin:2px 0 0">Parcial de cada tramo (nosotros − rival)</p><svg viewBox="0 0 ${W} 80" width="${W}" height="80" font-size="11" fill="#334155"><line x1="40" x2="${W-20}" y1="40" y2="40" stroke="#94a3b8"/>${bars}</svg></div>`}
+  h+=`<div class="pie">${pie}<span>Página 1</span></div></div>`;
+  // ---- page 2: shot maps, shooters, goalkeepers
+  const mapa=(o,tit,c)=>`<div class="mp"><b style="color:${c==='o'?'#f97316':'#2563eb'}">${tit}</b><div class="court" style="background:${c==='o'?'#fff1e6':'#eef3fd'}">${courtSVG.replace(/#fff"/g,c==='o'?'#f6b98e"':'#9db8ef"')}<div class="cz">${CZ.map(([k,t])=>{const x=o[k]||{g:0,t:0};const a=x.t?.2+.75*x.g/Math.max(1,...Object.values(o).map(q=>q.g)):0;return `<div class="zc" style="background:${c==='o'?`rgba(249,115,22,${a})`:`rgba(37,99,235,${a})`};color:${a>.5?'#fff':'#1e293b'}"><b>${x.g}/${x.t}</b><small>${t}${x.t?' · '+pc(x.g,x.t):''}</small></div>`}).join('')}</div></div></div>`;
+  const pf={};for(const e of D.evs){if(e.j==='R')continue;const o=pf[e.j]??={par:0,fue:0};if(e.a==='par')o.par++;if(e.a==='fue')o.fue++}
+  const tir=Object.entries(pj).filter(([,s])=>s.t).sort((a,b)=>b[1].g-a[1].g||b[1].t-a[1].t);const tmx=Math.max(1,...tir.map(([,s])=>s.t),...Object.values(rv).map(r=>r.t));
+  const rtir=Object.entries(rv).filter(([,r])=>r.t).sort((a,b)=>b[1].g-a[1].g||b[1].t-a[1].t);const rn=d=>(m.rjug||[]).find(r=>r.d===d)?.n;
+  const barra=(nom,segs,txt)=>`<div class="tb"><span>${nom}</span><div>${segs.map(([v,c])=>v?`<i style="width:${v*100/tmx}%;background:${c}"></i>`:'').join('')}<em>${txt}</em></div></div>`;
+  h+=`<div class="ijpage"><div class="box"><h2>Mapa de tiro</h2><p class="sub">Goles / tiros por zona. Cuanto más intenso el color, más goles desde esa zona.</p><div class="mps">${mapa(T.cz,esc(nos),'b')}${mapa(T.rcz,esc(riv),'o')}</div></div>
+   <div class="box two"><div><h2>Nuestros tiradores</h2><p class="sub"><span style="color:#2563eb">■</span> Gol <span style="color:#93b4f5">■</span> Parado <span style="color:#cbd5e1">■</span> Fuera/poste</p>${tir.map(([id,s])=>{const j=jugador(id);return barra(`${j?j.dorsal+' · ':''}${esc(corto(j?j.nombre:'?'))}`,[[s.g,'#2563eb'],[pf[id]?.par||0,'#93b4f5'],[pf[id]?.fue||0,'#cbd5e1']],`${s.g}/${s.t} · ${pc(s.g,s.t)}`)}).join('')||'<p class="sub">Sin tiros.</p>'}</div>
+   <div><h2>Tiradores de ${esc(riv)}</h2><p class="sub"><span style="color:#f97316">■</span> Gol <span style="color:#fdd4b5">■</span> Fallado</p>${rtir.map(([d,r])=>barra(`${d==='?'?'Sin dorsal':d+(rn(d)?' · '+esc(corto(rn(d))):'')}`,[[r.g,'#f97316'],[r.t-r.g,'#fdd4b5']],`${r.g}/${r.t} · ${pc(r.g,r.t)}`)).join('')||'<p class="sub">Sin tiros.</p>'}</div></div>`;
+  const donut=(nom,p,t,p7,t7,c)=>{const f=t?p/t:0,R=34,C=2*Math.PI*R;return `<div class="dn"><small>${nom}</small><svg viewBox="0 0 90 90" width="96" height="96"><circle cx="45" cy="45" r="${R}" fill="none" stroke="#e2e8f0" stroke-width="12"/><circle cx="45" cy="45" r="${R}" fill="none" stroke="${c}" stroke-width="12" stroke-dasharray="${C*f} ${C}" transform="rotate(-90 45 45)"/><text x="45" y="50" text-anchor="middle" font-size="15" font-weight="800" fill="#0f172a">${t?pc(p,t):'—'}</text></svg><small>${p} de ${t}${t7?' · 7 m: '+p7+'/'+t7:''}</small></div>`};
+  const gks=Object.entries(T.gk).map(([id,g])=>donut(id==='?'?'Sin indicar':esc(nomCompleto(id)),g.p,g.t,g.p7,g.t7,'#2563eb'));
+  const rgks=Object.entries(T.rgk).filter(([d])=>d!=='?'||Object.keys(T.rgk).length>1).map(([d,g])=>donut(d==='?'?'Sin indicar':'#'+d+(rn(d)?' · '+esc(corto(rn(d))):''),g.p,g.t,g.p7,g.t7,'#f97316'));
+  h+=`<div class="box"><h2>Porteros</h2><p class="sub">Porcentaje de paradas sobre tiros a portería recibidos. <span style="color:#2563eb">■</span> ${esc(nos)} <span style="color:#f97316">■</span> ${esc(riv)}</p><div class="dns">${gks.join('')}${rgks.join('')||`${donut(esc(riv)+' (total)',svRiv,svRiv+T.g,0,0,'#f97316')}`}</div></div>`;
+  {const P2=ps;if(P2.A.n||P2.R.n)h+=`<div class="box"><h2>Ataques y posesión</h2><div class="kps in">${kpi('Ataques',P2.A.n+' / '+P2.R.n,'nuestros / rival')}${kpi('Tiempo atacando',mmss(P2.A.s),pc(P2.A.s,tt)+' del tiempo')}${kpi('Tiempo defendiendo',mmss(P2.R.s),pc(P2.R.s,tt)+' del tiempo')}${kpi('Duración media',(P2.A.n?Math.round(P2.A.s/P2.A.n):0)+'"',(P2.R.n?Math.round(P2.R.s/P2.R.n):0)+'" el rival')}</div></div>`}
+  h+=`<div class="pie">${pie}<span>Página 2</span></div></div>`;
+  // ---- page 3: individual table with heat colours
+  const cols=[['Valor.',s=>vals[s.id]||0,'v'],['Goles',s=>s.g],['Tiros',s=>s.t],['%',s=>s.t?s.g/s.t*100:null,'p'],['Gol 7m',s=>s.g7],['Asist.',s=>s.asi],['Robos',s=>s.rob],['Rebot.',s=>s.reb],['1x1 G',s=>s.d1g],['1x1 P',s=>s.d1p,'n'],['7m prov.',s=>s.p7],["2' prov.",s=>s.p2],['F.at. prov.',s=>s.pfa],['Pérd.',s=>s.per,'n'],["2'",s=>s.dos,'n']];
+  const filasJ=Object.entries(pj).map(([id,s])=>({...s,id,j:jugador(id)})).sort((a,b)=>(vals[b.id]||0)-(vals[a.id]||0)||b.g-a.g);
+  const mxs=cols.map(([,f])=>Math.max(0,...filasJ.map(s=>Math.abs(f(s)??0))));
+  const celda=(v,i,tipo)=>{if(v==null)return '<td>—</td>';const mx=mxs[i]||1;const neg=tipo==='n'||(tipo==='v'&&v<0);const a=v?.18+.62*Math.abs(v)/mx:0;
+    return `<td style="background:${a?(neg?`rgba(220,38,38,${a})`:`rgba(37,99,235,${a})`):'transparent'};color:${a>.55?'#fff':v?'#0f172a':'#94a3b8'};${tipo==='v'?'font-weight:800':''}">${tipo==='p'?pc(v,100):tipo==='v'?vfmt(v):v}</td>`};
+  h+=`<div class="ijpage"><div class="box"><h2>Estadística individual</h2><p class="sub">Ordenada por valoración. El color marca los valores más altos (en rojo, lo que resta).</p><table class="it"><thead><tr><th>#</th><th class="l">Jugador</th>${cols.map(c=>`<th>${c[0]}</th>`).join('')}</tr></thead><tbody>`+
+   filasJ.map(s=>`<tr><td>${esc(s.j?.dorsal??'')}</td><td class="l"><b>${esc(s.j?nomCorto2(s.j.nombre):'(borrado)')}</b></td>${cols.map(([,f,t],i)=>celda(f(s),i,t)).join('')}</tr>`).join('')+`</tbody></table>
+   <p class="sub" style="margin-top:8px">Valoración: gol +1, robo +2, pérdida −2, 2 min −2, provoca 2' +2, asistencia +1, provoca 7 m +1, 1x1 ganado +1, 1x1 perdido −1; eficiencia de tiro: más del 85% +2, del 61 al 85% +1, del 26 al 60% 0, 25% o menos −1.</p></div>`;
+  const rf=Object.entries(rv).sort((a,b)=>b[1].g-a[1].g||b[1].t-a[1].t);
+  if(rf.length)h+=`<div class="box"><h2>${esc(riv)}</h2><table class="it"><thead><tr><th>#</th><th class="l">Jugador</th><th>Goles</th><th>Tiros</th><th>% acierto</th><th>Goles 7 m</th><th>Rebotes</th><th>1x1 G/P</th><th>F. at. prov.</th><th>Pérdidas</th><th>2'</th></tr></thead><tbody>`+
+   rf.map(([d,r])=>`<tr><td>${d==='?'?'':esc(d)}</td><td class="l">${esc(d==='?'?'Sin dorsal':rn(d)?nomCorto2(rn(d)):'')}</td><td><b>${r.g}</b></td><td>${r.t}</td><td>${pc(r.g,r.t)}</td><td>${r.g7}</td><td>${r.reb}</td><td>${r.d1g}/${r.d1p}</td><td>${r.pfa}</td><td>${r.per}</td><td>${r.dos}</td></tr>`).join('')+'</tbody></table></div>';
+  h+=`<div class="pie">${pie}<span>Página 3</span></div></div>`;
+  return h}
+const nomCompleto=id=>{const j=jugador(id);return j?nomCorto2(j.nombre):'?'};
+const nomCorto2=n=>{const w=String(n||'').trim().split(/\s+/);return w.length>=3?w[0]+' '+w[w.length-2]:String(n||'')};
+async function pdfJugadores(){const m=resM();if(ambito!=='uno'||!m){toast('Elige primero un partido');return}
+  toast('Preparando el informe…');let w;
+  try{await cargarJS('lib/html2canvas.min.js');await cargarJS('lib/jspdf.umd.min.js');
+    w=document.createElement('div');w.id='ijwrap';w.innerHTML=informeJugadoresHTML(m);document.body.appendChild(w);
+    const {jsPDF}=window.jspdf;const pdf=new jsPDF({unit:'mm',format:'a4'});let n=0;
+    for(const pg of w.querySelectorAll('.ijpage')){const cv=await html2canvas(pg,{scale:2,backgroundColor:'#ffffff',logging:false});
+      let hh=297,ww=210;const r=cv.height/cv.width;if(r>297/210){ww=297/r;hh=297}else hh=210*r;
+      if(n++)pdf.addPage();pdf.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',(210-ww)/2,0,ww,hh)}
+    w.remove();w=null;const nom='Informe_jugadores_'+EQ[S.eq]+'_'+m.rival.replace(/[^\wÀ-ÿ]+/g,'_')+'_'+m.fecha+'.pdf';
+    const blob=pdf.output('blob');compartirPDF(new File([blob],nom,{type:'application/pdf'}),blob,nom)}
+  catch(e){w?.remove();toast('No se pudo hacer el informe: '+e.message)}}
 async function pdfInforme(){toast('Preparando el PDF…');let w;
   try{await cargarJS('lib/html2canvas.min.js');await cargarJS('lib/jspdf.umd.min.js');
     w=informeClon();w.id='pdfwrap';document.body.appendChild(w);
