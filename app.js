@@ -8,7 +8,7 @@ const A={gol:{t:'Gol',c:'g',tiro:1,gz:1,rgk:1},par:{t:'Tiro parado',c:'b',tiro:1
  ama:{t:'Amarilla',c:'y'},dos:{t:'2 minutos',c:'x'},roj:{t:'Roja',c:'x'},
  p7m:{t:'Provoca 7 m',c:'p'},p2m:{t:"Provoca 2'",c:'p'},pfa:{t:'Provoca falta en ataque',c:'p'},d1g:{t:'1x1 ganado',c:'d'},d1p:{t:'1x1 perdido',c:'d n'}};
 const R={rgol:{t:'Gol rival',c:'x',tiro:1,gz:1,gk:1},rpar:{t:'Parada nuestra',c:'g',tiro:1,gz:1,gk:1},rfue:{t:'Fuera / poste',c:'',tiro:1},
- rper:{t:'Pérdida rival',c:''},rreb:{t:'Rebote rival',c:'r'},rpfa:{t:'Provoca falta en ataque',c:'p'},rd1g:{t:'1x1 ganado',c:'d'},rd1p:{t:'1x1 perdido',c:'d n'},rama:{t:'Amarilla rival',c:'y'},rdos:{t:'2 min rival',c:'y'},rroj:{t:'Roja rival',c:'x'}};
+ rper:{t:'Pérdida rival',c:''},rreb:{t:'Rebote rival',c:'r'},rpfa:{t:'Provoca falta en ataque',c:'p'},rd1g:{t:'1x1 ganado',c:'d'},rd1p:{t:'1x1 perdido',c:'d n'},rpas:{t:'Pasivo provocado (brazo)',c:'p'},rama:{t:'Amarilla rival',c:'y'},rdos:{t:'2 min rival',c:'y'},rroj:{t:'Roja rival',c:'x'}};
 // asi: old loose assist button (kept so old matches still read); tm/rtm: time-outs
 const ALL={...A,...R,asi:{t:'Asistencia',c:''},tm:{t:'Tiempo muerto',tm:1},rtm:{t:'Tiempo muerto rival',tm:1}};
 const SANC=new Set(['dos','rdos','roj','rroj']);
@@ -563,6 +563,7 @@ const NUMW={cero:0,uno:1,u:1,dos:2,dues:2,tres:3,cuatro:4,quatre:4,cinco:5,cinc:
  veinte:20,vint:20,veintiuno:21,veintiun:21,veintidos:22,veintitres:23,veinticuatro:24,veinticinco:25,veintiseis:26,veintisiete:27,veintiocho:28,veintinueve:29,
  treinta:30,trenta:30,cuarenta:40,quaranta:40,cincuenta:50,cinquanta:50,sesenta:60,seixanta:60,setenta:70,setanta:70,ochenta:80,vuitanta:80,noventa:90,noranta:90};
 const ACC=[ // [regex, ours, rival]
+ [/\b(pasivo|passiu|pasiu)\b/,'rpas','rpas'],
  [/\bD1\b(?=.*\b(ganado|ganada|gana|ganat|guanya|guanyat|guanyada)\b)/,'d1g','rd1g'],[/\bD1\b(?=.*\b(perdido|perdida|pierde|perd|perdut|perduda|pierdo)\b)/,'d1p','rd1p'],
  [/\bEXCL\b/,'dos','rdos'],[/\b(roja|vermella|directa)\b/,'roj','rroj'],[/\b(amarilla|groga|tarjeta|targeta)\b/,'ama','rama'],
  [/\b(gol|gool|golazo|mete|marca|anota|transforma)\b/,'gol','rgol'],[/\b(paradas?|parado|parat|aturada|atura)\b/,'par','rpar'],[/\b(fuera|fora|poste|pal|palo|larguero|travesano|falla|fallado|fallo|falla el|erra|falla)\b/,'fue','rfue'],
@@ -604,7 +605,7 @@ function entenderVoz(texto,m){
   x=take(/ (provoca|provocado|provocada|provocat|provocada por|provocado por|lo provoca|la provoca|forzado por) (por |el |del |de |pel |per |per el )?(\d+) /);if(x)r.prov=x[3];
   x=take(/ (paradas?|aturada|atura) (del |de |el |de nuestro |del portero )(\d+) /);if(x){r.gk=x[3];r.parGk=1;s=' parada '+s}
   x=take(/ (portero|porter) (\d+) /);if(x)r.gk=x[2];
-  const riv=r.parGk||/ (rival|contrario|contrari|ellos) /.test(s);s=s.replace(/ (rival|contrario|contrari|ellos) /g,' ');
+  const riv=r.parGk||/ (pasivo|passiu|pasiu) /.test(s)||/ (rival|contrario|contrari|ellos) /.test(s);s=s.replace(/ (rival|contrario|contrari|ellos) /g,' ');
   // goal zone
   const V={arriba:0,alto:0,alta:0,dalt:0,escuadra:0,medio:1,media:1,mig:1,mitja:1,abajo:2,bajo:2,baja:2,baix:2,raso:2},H={izquierda:0,izquierdo:0,esquerra:0,esquerre:0,centro:1,centre:1,medio:1,mig:1,derecha:2,derecho:2,dreta:2,dret:2};
   x=s.match(/ (arriba|alto|alta|dalt|escuadra|medio|media|mig|mitja|abajo|bajo|baja|baix|raso) (a la |al )?(izquierda|izquierdo|esquerra|esquerre|centro|centre|medio|mig|derecha|derecho|dreta|dret) /);
@@ -641,7 +642,7 @@ function vozHTML(m){
   if(vozMsg)h+=`<p class="verr">${esc(vozMsg)}</p>`;
   if(vozPend)h+=`<div class="vprev"><div class="note">He entendido («${esc(vozPend.txt)}»):</div><b>${esc(descVoz(vozPend))}</b><div class="row" style="margin-top:8px"><button class="ora" data-vok>Apuntar</button><button data-vno>Descartar</button></div></div>`;
   h+=`<details class="qd"><summary>Qué decir</summary><p class="note">Primero el dorsal, luego la acción y, si quieres, la zona y la portería. Para el rival, empieza con «rival». Entiende números en palabra y algunas palabras en catalán.</p><ul>${EJV.map(t=>`<li>«${esc(t)}»</li>`).join('')}</ul>
-  <p class="note">Acciones: gol, parada (o tiro parado), fuera, poste, pérdida, robo, rebote, provoca falta en ataque, uno contra uno ganado / perdido, amarilla, dos minutos, roja, tiempo muerto. Ataques: «atacamos» o «defendemos». Zonas: extremo, lateral (izquierdo/derecho), central, pivote, 7 metros, lejano, contraataque. Portería: arriba, medio o abajo + izquierda, centro o derecha.</p></details></div>`;
+  <p class="note">Acciones: gol, parada (o tiro parado), fuera, poste, pérdida, robo, rebote, provoca falta en ataque, uno contra uno ganado / perdido, pasivo (del rival), amarilla, dos minutos, roja, tiempo muerto. Ataques: «atacamos» o «defendemos». Zonas: extremo, lateral (izquierdo/derecho), central, pivote, 7 metros, lejano, contraataque. Portería: arriba, medio o abajo + izquierda, centro o derecha.</p></details></div>`;
   return h}
 function vozProcesar(txt){const m=cur();if(!m)return;txt=String(txt||'').trim();if(!txt)return;
   const r=entenderVoz(txt,m);vozMsg='';vozPend=null;
@@ -697,12 +698,22 @@ function stats(evs){
   }
   return {pj,rv,T};
 }
-// player rating (Marcos's scale): 1x1 won +1 / lost -1, goal +1, steal +2, turnover -2, 2 min -2, drawn 2 min +2, assist +1, drawn 7 m +1,
-// shooting: >85% +2, 61-85% +1, 26-60% 0, <=25% -1 (no shots: nothing). Season = sum of each match.
-function efiPts(s){if(!s.t)return 0;const p=s.g*100/s.t;return p>85?2:p>60?1:p>25?0:-1}
-function valor(s){return s.g+2*s.rob-2*s.per-2*s.dos+2*s.p2+s.asi+s.p7+(s.d1g||0)-(s.d1p||0)+efiPts(s)}
-function valores(lista){const r={};for(const p of lista){const {pj}=stats(eventos(p.id));for(const [id,s] of Object.entries(pj))r[id]=(r[id]||0)+valor(s)}return r}
-const vfmt=v=>v>0?'+'+v:String(v);
+// player rating (Marcos's 2nd scale): 7 m goal +0.25, drawn 7 m +1, drawn offensive foul +0.5, drawn 2' +1, assist +0.25, 1x1 won +0.5 / lost -0.5,
+// steal +1, rebound +0.5, turnover -0.5, each 2' -1, direct red -5; shooting: >80% +2, 71-80% +1.5, 51-70% +1, 26-50% +0.5, <=25% 0 (no shots: nothing). Season = sum of each match.
+function efiPts(s){if(!s.t)return 0;const p=s.g*100/s.t;return p>80?2:p>70?1.5:p>50?1:p>25?0.5:0}
+function valor(s){return Math.round((0.25*s.g7+efiPts(s)+s.p7+0.5*s.pfa+s.p2+0.25*s.asi+0.5*(s.d1g||0)-0.5*(s.d1p||0)+s.rob+0.5*s.reb-0.5*s.per-s.dos-5*s.roj)*100)/100}
+function valores(lista){const r={};for(const p of lista){const {pj}=stats(eventos(p.id));for(const [id,s] of Object.entries(pj))r[id]=Math.round(((r[id]||0)+valor(s))*100)/100}return r}
+const nfmt=v=>String(Math.round(v*100)/100).replace('.',',');
+const vfmt=v=>(v>0?'+':'')+nfmt(v);
+// goals in numerical superiority / inferiority: each 2' or red leaves that team one short for 2 minutes (per match, then summed)
+function numerico(lista){const r={sup:{f:0,c:0},inf:{f:0,c:0},pas:0};
+  for(const p of lista){const act=[];for(const e of eventos(p.id)){
+    if(SANC.has(e.a)){act.push({t:e.t,riv:e.j==='R'});continue}
+    if(e.a==='rpas'){r.pas++;continue}
+    if(e.a!=='gol'&&e.a!=='rgol')continue;
+    const n=act.filter(x=>e.t>=x.t&&e.t<x.t+120),a=n.filter(x=>!x.riv).length,b=n.length-a;
+    const k=a<b?'sup':a>b?'inf':null;if(k)r[k][e.a==='gol'?'f':'c']++}}
+  return r}
 function listaRes(){const m=resM();return ambito==='uno'?(m?[m]:[]):partidosEq().filter(p=>!p.copiaDe)} // copies don't count twice in the season
 function renderRes(){
   const m=resM();const lista=listaRes();
@@ -726,11 +737,15 @@ function renderRes(){
     <div class="kpi"><b>${P.A.n?Math.round(P.A.s/P.A.n):0}" / ${P.R.n?Math.round(P.R.s/P.R.n):0}"</b><span>Duración media del ataque: nuestro / rival</span></div>
     <div class="kpi"><b>${pct(P.A.g,P.A.n)}</b><span>Ataques nuestros acabados en gol (${P.A.g}/${P.A.n})</span></div>
     <div class="kpi"><b>${pct(P.R.g,P.R.n)}</b><span>Ataques del rival acabados en gol (${P.R.g}/${P.R.n})</span></div></div>`}}
+  {const N=numerico(lista);if(N.sup.f+N.sup.c+N.inf.f+N.inf.c||N.pas){
+    h+=`<h3>Superioridad, inferioridad y pasivos</h3><div class="kpis"><div class="kpi"><b>${N.sup.f} – ${N.sup.c}</b><span>Parcial en superioridad (marcados – encajados con un jugador más)</span></div>
+    <div class="kpi"><b>${N.inf.f} – ${N.inf.c}</b><span>Parcial en inferioridad (marcados – encajados con un jugador menos)</span></div>
+    <div class="kpi"><b>${N.pas}</b><span>Pasivos provocados al rival (brazo levantado)${ambito==='todos'&&lista.length?' · '+nfmt(N.pas/lista.length)+' por partido':''}</span></div></div>`}}
   const tem=ambito==='todos',pjs=tem?jugados(lista):{},vals=valores(lista);
   const filas=Object.entries(pj).sort((a,b)=>(vals[b[0]]||0)-(vals[a[0]]||0)||b[1].g-a[1].g||b[1].t-a[1].t);
   h+=`<h3>Jugadores</h3><div class="scroll"><table><thead><tr><th>Jugador</th><th>Valor.</th>${tem?'<th>PJ</th>':''}<th>Goles</th>${tem?'<th>Goles/PJ</th>':''}<th>Tiros</th><th>%</th><th>7m</th><th>Asist.</th><th>7m prov.</th><th>2' prov.</th><th>F. ataque prov.</th><th>1x1 G/P</th><th>Robos</th><th>Reb. (of.)</th><th>Pérd.</th><th>Am.</th><th>2'</th><th>Roja</th></tr></thead><tbody>`+
     filas.map(([id,s])=>`<tr><td>${esc(nomJ(id))}<div class="bar"><i style="width:${s.t?Math.round(s.g*100/s.t):0}%"></i></div></td><td class="val ${(vals[id]||0)>0?'pos':(vals[id]||0)<0?'neg':''}"><b>${vfmt(vals[id]||0)}</b></td>${tem?`<td>${pjs[id]||0}</td>`:''}<td>${s.g}</td>${tem?`<td>${pjs[id]?(s.g/pjs[id]).toFixed(1).replace('.',','):'–'}</td>`:''}<td>${s.t}</td><td>${pct(s.g,s.t)}</td><td>${s.g7}/${s.t7}</td><td>${s.asi}</td><td>${s.p7}</td><td>${s.p2}</td><td>${s.pfa}</td><td>${s.d1g}/${s.d1p}</td><td>${s.rob}</td><td>${s.reb}${s.rebo?' ('+s.rebo+')':''}</td><td>${s.per}</td><td>${s.ama}</td><td>${s.dos}</td><td>${s.roj}</td></tr>`).join('')+'</tbody></table></div>';
-  h+=`<p class="note">Valoración: gol +1, robo +2, pérdida −2, 2 min −2, provoca 2' +2, asistencia +1, provoca 7 m +1, 1x1 ganado +1, 1x1 perdido −1; eficiencia de tiro: más del 85% +2, del 61 al 85% +1, del 26 al 60% 0, 25% o menos −1.${tem?' En la temporada es la suma de cada partido.':''}</p>`;
+  h+=`<p class="note">Valoración: gol de 7 m +0,25, provoca 7 m +1, provoca falta en ataque +0,5, provoca 2' +1, asistencia +0,25, 1x1 ganado +0,5, 1x1 perdido −0,5, robo +1, rebote +0,5, pérdida −0,5, cada exclusión de 2' −1, roja directa −5; eficiencia de tiro: del 81 al 100% +2, del 71 al 80% +1,5, del 51 al 70% +1, del 26 al 50% +0,5, 25% o menos 0.${tem?' En la temporada es la suma de cada partido.':''}</p>`;
   if(!tem&&m)h+=tramosHTML(m,evs);
   const gk=Object.entries(T.gk);
   if(gk.length)h+=`<h3>Nuestros porteros</h3><div class="scroll"><table><thead><tr><th>Portero</th><th>Paradas</th><th>Tiros</th><th>%</th><th>7m parados</th></tr></thead><tbody>`+
@@ -792,6 +807,9 @@ function csvStats(lista){
       for(const kk of [k1,k2]){const o=tr[kk]??=[0,0];o[e.a==='gol'?0:1]++}}
     const ks=['1ª parte','2ª parte'];for(let k=0;k<Math.ceil(2*d/600);k++)ks.push((k*10)+"'-"+Math.min(2*d/60,(k+1)*10)+"'");
     for(const k of ks){const o=tr[k]||[0,0];fila([k,o[0],o[1],o[0]-o[1]])}}
+  {const N=numerico(lista);fila([]);fila(['SUPERIORIDAD / INFERIORIDAD','Marcados','Encajados','Parcial']);
+    fila(['Con un jugador más',N.sup.f,N.sup.c,N.sup.f-N.sup.c]);fila(['Con un jugador menos',N.inf.f,N.inf.c,N.inf.f-N.inf.c]);
+    fila([]);fila(['Pasivos provocados al rival',N.pas])}
   fila([]);fila(['PORTEROS']);fila(['Dorsal','Nombre','Paradas','Tiros recibidos','% paradas','Paradas 7m','7m recibidos']);
   for(const [id,g] of Object.entries(T.gk)){const j=jugador(id);fila([j?+j.dorsal||j.dorsal:'',j?j.nombre:'Sin indicar',g.p,g.t,P(g.p,g.t),g.p7,g.t7])}
   if(ambito==='uno'&&m&&Object.keys(T.rgk).some(d=>d!=='?')){fila([]);fila(['PORTEROS RIVALES']);fila(['Dorsal','Nombre','Paradas','Tiros recibidos','% paradas','Paradas 7m','7m recibidos']);
@@ -1016,7 +1034,7 @@ function ijModelo(m){const D=ijDatos(m),{pj,rv,T,tr,P,cnt,sum,ps,vals}=D;const e
   return {equipo:EQ[S.eq],fecha:dd?`${+dd} ${MES[+mm-1]} ${yy}`:'',nos,riv,casa:m.casa!==false,g:T.g,rg:T.rg,P,tr,min:2*D.d/60,
     goleador:gol&&gol[1].g?{n:nomCompleto(gol[0]),v:gol[1].g}:null,mvp:mvp?{n:nomCompleto(mvp[0]),v:mvp[1]}:null,
     t:T.t,rt:T.rt,svOur,svRiv,g7:sum(pj,'g7'),t7:sum(pj,'t7'),rg7:sum(rv,'g7'),per:T.per,rper:T.rper,reb:T.reb,rreb:T.rreb,
-    d1g:sum(pj,'d1g'),rd1g:sum(rv,'d1g'),pfa:sum(pj,'pfa'),rpfa:sum(rv,'pfa'),dos:cnt('dos'),rdos:cnt('rdos'),pos:{A:ps.A,R:ps.R,tt},
+    d1g:sum(pj,'d1g'),rd1g:sum(rv,'d1g'),pfa:sum(pj,'pfa'),rpfa:sum(rv,'pfa'),dos:cnt('dos'),rdos:cnt('rdos'),num:numerico([m]),pos:{A:ps.A,R:ps.R,tt},
     zonas:CZ.map(([k,t])=>({k,t,a:T.cz[k]||{g:0,t:0},r:T.rcz[k]||{g:0,t:0}})),
     tir:Object.entries(pj).filter(([,s])=>s.t).sort((a,b)=>b[1].g-a[1].g||b[1].t-a[1].t).map(([id,s])=>{const j=jugador(id);return {d:j?.dorsal??'',n:j?nomCorto2(j.nombre):'?',g:s.g,par:pf[id]?.par||0,fue:pf[id]?.fue||0,t:s.t}}),
     rtir:Object.entries(rv).filter(([,r])=>r.t).sort((a,b)=>b[1].g-a[1].g||b[1].t-a[1].t).map(([d,r])=>({d:d==='?'?'':d,n:d==='?'?'Sin dorsal':rn(d)?nomCorto2(rn(d)):'',g:r.g,t:r.t})),
