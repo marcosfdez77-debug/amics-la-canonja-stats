@@ -526,7 +526,7 @@ function pedirConvRival(m){
 }
 function recordarDorsal(m,d,n){if(!n)return;const k=claveRival(m);const r=S.equipos[k]??={nombre:m.rival,jug:[],u:0};
   r.jug=(r.jug||[]).filter(j=>j.n!==n&&j.d!==d);r.jug.push({n,d});r.u=Date.now();guardar('e:'+k)}
-const dorsalesRival=m=>{if(!m||!m.rteam)return [];const of=((S.of||{})['dorsales:'+m.rteam]?.jug||[]).map(j=>({n:j.n,d:String(j.d)}));const man=S.equipos['rival-'+m.rteam]?.jug||[];
+const dorsalesRival=m=>{if(!m||!m.rteam)return [];const of=[...((S.of||{})['plantilla:'+m.rteam]?.jugadores||[]).filter(j=>!j.baja&&j.dorsal!=null&&j.dorsal!=='').map(j=>({n:j.n,d:String(j.dorsal)})),...((S.of||{})['dorsales:'+m.rteam]?.jug||[]).map(j=>({n:j.n,d:String(j.d)}))].filter((x,i,a)=>a.findIndex(y=>y.d===x.d)===i);const man=S.equipos['rival-'+m.rteam]?.jug||[];
   const r=new Map();for(const j of of)r.set(j.n,j);for(const j of man)r.set(j.n,j);const usados=new Map();for(const j of r.values())usados.set(j.d,j);return [...usados.values()]};
 function pedirDorsal(){
   const m=cur();const pl=plantillaRival(m);const ya=new Set((m.rjug||[]).map(r=>r.n));
@@ -885,10 +885,10 @@ function renderEq(){
   <label class="lbl" style="display:block">Duración de cada parte (minutos)<input id="edur" type="number" inputmode="numeric" min="5" max="45" value="${esc(eq.dur||30)}"></label>
   <h3>Jugadores (${js.length})</h3><p class="note">Marca "Portero" en los porteros: así salen en las paradas.</p>
   ${js.map(j=>`<div class="prow" data-id="${esc(j.id)}"><input aria-label="Dorsal" inputmode="numeric" data-f="dorsal" value="${esc(j.dorsal)}"><input aria-label="Nombre" data-f="nombre" value="${esc(j.nombre)}"><label><input type="checkbox" data-f="portero" ${j.portero?'checked':''}>Portero</label><button data-rm aria-label="Quitar">✕</button></div>`).join('')}
-  ${fedNuevos().length?`<button id="bfed" class="ac" style="width:100%;margin-top:12px">Añadir ${fedNuevos().length} jugadores de la federación (sin dorsal)</button>`:''}
+  ${fedNuevos().length?`<button id="bfed" class="ac" style="width:100%;margin-top:12px">Añadir ${fedNuevos().length} jugadores de la federación</button>`:''}
   <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión ${VER}</p><button id="buscaract" class="ora">Buscar actualización de la app</button> <button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
   $('salir').onclick=salir;
-  if($('bfed'))$('bfed').onclick=()=>{const ns=fedNuevos();for(const n of ns)eq.jug.push({id:uid(),dorsal:'',nombre:n,portero:false});tocaE();renderEq();toast(ns.length+' jugadores añadidos: pon sus dorsales y marca los porteros')};
+  if($('bfed'))$('bfed').onclick=()=>{const ns=fedNuevos();for(const x of ns)eq.jug.push({id:uid(),dorsal:x.d,nombre:x.n,portero:false});tocaE();renderEq();toast(ns.length+' jugadores añadidos: marca los porteros',5000)};
   $('recargar').onclick=async()=>{$('diag').textContent='Cargando…';let ok=false;
     if(!sb){$('diag').textContent='No se ha cargado la conexión (supabase.js).';return}
     if(!sesion){$('diag').textContent='No hay sesión: cierra sesión y vuelve a entrar.';return}
@@ -934,7 +934,7 @@ function torneoEq(){const ts=torneosEq(),f=(S.fase||{})[S.eq];return ts.find(t=>
 const nomTorneo=t=>{const p=(t.partidos||[]).find(p=>p.competicion)||{};return ((p.competicion||'')+' · '+(p.grupo||'')).replace(/^ · | · $/g,'')||'Competición '+t.id};
 function fedNuevos(){let pl=null;for(const t of torneosEq()){if(t.manual)continue;const p=(t.partidos||[]).find(p=>esAmics(p.l?.n)||esAmics(p.v?.n));if(!p)continue;
   pl=(S.of||{})['plantilla:'+(esAmics(p.l.n)?p.l.id:p.v.id)];if(pl)break}if(!pl)return [];const k=n=>String(n||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
-  const ya=new Set(equipo().jug.map(j=>k(j.nombre)));return [...new Set((pl?.jugadores||[]).filter(j=>!j.baja&&j.n).map(j=>String(j.n).replace(/\s+/g,' ').trim()))].filter(n=>!ya.has(k(n)))}
+  const ya=new Set(equipo().jug.map(j=>k(j.nombre)));const vistos=new Set();return (pl?.jugadores||[]).filter(j=>!j.baja&&j.n).map(j=>({n:String(j.n).replace(/\s+/g,' ').trim(),d:j.dorsal!=null?String(j.dorsal):''})).filter(x=>!ya.has(k(x.n))&&!vistos.has(k(x.n))&&vistos.add(k(x.n)))}
 function clasifEq(t){if(!t)return null;const c=(S.of||{})['clasif:'+t.id];if(c&&(c.filas||[]).length)return c;return clasifCalc(t)}
 // standings worked out from the results (2nd phase not yet on the federation website: everyone starts at 0)
 function clasifCalc(t){const r={};const fila=id=>r[id]??={id_equipo:id,puntos:0,jugados:0,ganados:0,empatados:0,perdidos:0,goles_a_favor:0,goles_en_contra:0,diferencia_goles:0,posicion:99};
