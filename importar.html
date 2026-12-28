@@ -39,21 +39,23 @@ window.addEventListener('message', async ev => {
     }
     const nt = filas.filter(f => f.id.startsWith('torneo:')).length, np = filas.filter(f => f.id.startsWith('plantilla:')).length;
     const q = +ev.data.quedan || 0;
-    fin((ev.data.nota || '') + (ev.data.nuevo ? 'Añadido ' + ev.data.nuevo + '. ' : '') + 'Actualizadas ' + nt + ' competiciones y ' + np + ' plantillas.' + (q ? ' Quedan ' + q + ' plantillas: pulsa el marcador otra vez otro día.' : ' Ya puedes cerrar esta ventana.'));
+    fin((ev.data.nota || '') + (ev.data.nuevo ? 'Añadido ' + ev.data.nuevo + '. ' : '') + 'Actualizadas ' + nt + ' competiciones y ' + np + ' plantillas.' + (q ? ' Quedan ' + q + ' grupos o plantillas: pulsa el marcador otra vez otro día.' : ' Ya puedes cerrar esta ventana.'));
     if (!q) setTimeout(() => window.close(), 8000);
   } catch (e) { hecho = false; fin('Error al guardar: ' + (e.message || e)) }
 });
 (async () => {
   const { data } = await sb.auth.getSession(); sesion = data.session;
   if (!sesion) $('det').textContent = 'No has entrado en la app en este navegador. Abre la app, entra con tu usuario y repite.';
-  let comps = null; const plantillas = {};
+  let comps = null; const plantillas = {}, torneos = [];
   if (sesion) try {
     const { data } = await sb.from('oficial').select('id,u').like('id', 'plantilla:%');
     for (const r of data || []) plantillas[r.id] = r.u;
+    const tq = await sb.from('oficial').select('id').like('id', 'torneo:%');
+    for (const r of tq.data || []) torneos.push(r.id.slice(7));
     const c = await sb.from('oficial').select('data').eq('id', 'comps:0');
     comps = c.data && c.data[0] && c.data[0].data && c.data[0].data.lista || null;
   } catch (e) { }
-  if (window.opener) { window.opener.postMessage('amics-listo', '*'); window.opener.postMessage({ tipo: 'amics-estado', comps, plantillas, sesion: !!sesion }, '*') }
+  if (window.opener) { window.opener.postMessage('amics-listo', '*'); window.opener.postMessage({ tipo: 'amics-estado', comps, plantillas, torneos, sesion: !!sesion }, '*') }
 })();
 }
 </script></body></html>
