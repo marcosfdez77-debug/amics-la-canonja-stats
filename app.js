@@ -307,7 +307,15 @@ setInterval(tick,500);
 // ---------- live entry ----------
 let sel={j:null,rd:null};
 function marcador(evs){let a=0,b=0;for(const e of evs){if(e.a==='gol')a++;if(e.a==='rgol')b++}return [a,b]}
-function renderLive(){
+// matches prepared from a hand-typed calendar move to the official one when it appears; an empty rival list fills itself from the federation squad
+function ponerAlDia(m){if(!m||m.borrado)return;let c=false;
+  if(String(m.of||'').startsWith('m-')){const t=torneosEq(m.eq).find(x=>!x.manual);const p=t&&(t.partidos||[]).find(p=>String(p.fecha||'').slice(0,10)===m.fecha&&(esAmics(p.l?.n)||esAmics(p.v?.n)));
+    if(p){const casa=esAmics(p.l.n),r=casa?p.v:p.l;m.of=p.id;m.rteam=r.id;m.rival=String(r.n).trim();m.rescudo=escudoUrl(r.e);m.casa=casa;m.hora=String(p.fecha||'').slice(11,16);c=true}}
+  else if(m.of&&String(m.rteam||'').startsWith('m-')){const t=torneosEq(m.eq).find(x=>(x.partidos||[]).some(p=>String(p.id)===String(m.of)));const p=t&&t.partidos.find(p=>String(p.id)===String(m.of));
+    if(p){const r=esAmics(p.l.n)?p.v:p.l;if(!String(r.id).startsWith('m-')){m.rteam=r.id;m.rescudo=escudoUrl(r.e);c=true}}}
+  if(!(m.rjug||[]).length&&m.rteam){const mem=S.equipos['rival-'+m.rteam];const l=mem&&mem.conv&&mem.conv.length?clone(mem.conv):dorsalesRival(m).map(j=>({d:j.d,n:j.n}));if(l.length){m.rjug=l;c=true}}
+  if(c)tocaP(m)}
+function renderLive(){ponerAlDia(cur());
   document.querySelectorAll('#teamseg button').forEach(b=>b.classList.toggle('on',b.dataset.eq===S.eq));
   const m=cur(),eq=equipo();const evs=m?eventos(m.id):[];
   const [a,b]=marcador(evs);
@@ -977,7 +985,7 @@ function renderLiga(){
     const f=(c?.filas||[]).slice().sort((a,b)=>(b.puntos||0)-(a.puntos||0)||(b.diferencia_goles||0)-(a.diferencia_goles||0)||(b.goles_a_favor||0)-(a.goles_a_favor||0)||a.posicion-b.posicion);
     h+=f.length?`<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Equipo</th><th>Pts</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>Dif</th></tr></thead><tbody>${f.map((r,i)=>`<tr class="${esAmics(nom[r.id_equipo])?'me':''}"><td><span class="tm">${i+1}. ${crest(esc_[r.id_equipo])}${esc(nom[r.id_equipo]||'Equipo '+r.id_equipo)}</span></td><td>${r.puntos}</td><td>${r.jugados}</td><td>${r.ganados}</td><td>${r.empatados}</td><td>${r.perdidos}</td><td>${r.goles_a_favor}</td><td>${r.goles_en_contra}</td><td>${r.diferencia_goles>0?'+':''}${r.diferencia_goles}</td></tr>`).join('')}</tbody></table></div>`:'<p class="hint">Sin clasificación todavía.</p>';}
   if(ligaTab==='cal'){const ps=t.partidos.filter(p=>esAmics(p.l.n)||esAmics(p.v.n)).sort((a,b)=>a.j-b.j);
-    h+=`<p class="note" style="margin-top:10px">Toca un partido para prepararlo en la app: se crea con la fecha, el rival y su plantilla.</p><div class="cal">${ps.map(p=>{const casa=esAmics(p.l.n);const riv=(casa?p.v:p.l).n.trim();const ya=S.partidos['of'+p.id];
+    h+=`<p class="note" style="margin-top:10px">Toca un partido para prepararlo en la app: se crea con la fecha, el rival y su plantilla.</p><div class="cal">${ps.map(p=>{const casa=esAmics(p.l.n);const riv=(casa?p.v:p.l).n.trim();const ya=S.partidos['of'+p.id]||Object.values(S.partidos).find(x=>!x.borrado&&x.eq===S.eq&&String(x.of)===String(p.id));
       return `<button data-of="${p.id}"><span class="d">J${p.j}<br>${esc(fechaTxt(p.fecha))}</span><span><b class="tm">${crest(escudoUrl((casa?p.v:p.l).e),26)}${casa?'vs ':'en '}${esc(riv)}</b><br><span class="note">${casa?'En casa':'Fuera'}${ya&&!ya.borrado?' · preparado en la app':''}</span></span><span class="r">${p.gl!=null?(casa?p.gl+'-'+p.gv:p.gv+'-'+p.gl):''}</span></button>`}).join('')}</div>`;}
   if(ligaTab==='res'){const js=[...new Set(t.partidos.map(p=>p.j))].sort((a,b)=>a-b);const j=ligaJ??Math.max(1,(t.actual||1));
     h+=`<label class="lbl" style="display:block;margin-top:10px">Jornada<select id="ljor">${js.map(x=>`<option value="${x}" ${x===j?'selected':''}>Jornada ${x}</option>`).join('')}</select></label>`+
@@ -994,10 +1002,10 @@ $('liga').addEventListener('click',async e=>{const b=e.target.closest('button');
     catch(err){$('lmsg').textContent='No se pudo: '+(err.message||err)}return}
   if(b.dataset.of){prepararOficial(b.dataset.of)}
 });
-function prepararOficial(pid){{const t=torneoEq();const p=t&&t.partidos.find(x=>String(x.id)===String(pid));if(!p)return;const id='of'+p.id;const casa=esAmics(p.l.n);let m=S.partidos[id];
+function prepararOficial(pid){{const t=torneoEq();const p=t&&t.partidos.find(x=>String(x.id)===String(pid));if(!p)return;const id='of'+p.id;const casa=esAmics(p.l.n);let m=S.partidos[id];if(!m||m.borrado)m=Object.values(S.partidos).find(x=>!x.borrado&&x.eq===S.eq&&String(x.of)===String(p.id))||m;
     if(!m||m.borrado){m={id,eq:S.eq,rival:(casa?p.v:p.l).n.trim(),fecha:String(p.fecha||'').slice(0,10)||hoy(),hora:String(p.fecha||'').slice(11,16),casa,reloj:{acc:0,ini:null},parte:1,gk:null,rjug:[],conv:[],of:p.id,rteam:(casa?p.v:p.l).id,rescudo:escudoUrl((casa?p.v:p.l).e),u:0};S.partidos[id]=m;m.gk=porteros()[0]?.id||null;{const mem=S.equipos['rival-'+m.rteam];m.rjug=mem&&mem.conv&&mem.conv.length?clone(mem.conv):dorsalesRival(m).map(j=>({d:j.d,n:j.n}))}}
     else{m.rteam=(casa?p.v:p.l).id;m.rescudo=escudoUrl((casa?p.v:p.l).e);m.fecha=String(p.fecha||'').slice(0,10)||m.fecha}
-    S.actual[S.eq]=id;tocaP(m);ver('partido');if(!(m.conv||[]).length&&equipo().jug.length)pedirConv()}
+    S.actual[S.eq]=m.id;tocaP(m);ver('partido');if(!(m.conv||[]).length&&equipo().jug.length)pedirConv()}
 }
 
 // ---------- match video ----------
