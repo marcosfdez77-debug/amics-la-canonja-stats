@@ -9,7 +9,7 @@
   const INICIALES = [['1038562', 'senior'], ['1038770', 'juvenil']];
   const NOMBRES = { senior: 'Senior', juvenil: 'Juvenil', cadete: 'Cadete', infantil: 'Infantil' };
   const TEMP = '2627', T = '17';
-  const DIAS_PLANTILLA = 14, MAX_PLANTILLAS = 25, MAX_GRUPOS = 20;
+  const DIAS_PLANTILLA = 14, MAX_PLANTILLAS = 40, MAX_GRUPOS = 20;
   const BUSCAR = ['juvenil', 'cadete', 'infantil']; // categorías con fases: se buscan sus grupos solos
   const caja = document.createElement('div');
   caja.style.cssText = 'position:fixed;z-index:99999;top:16px;right:16px;background:#0a4fa3;color:#fff;padding:14px 18px;border-radius:12px;font:600 16px system-ui;box-shadow:0 6px 24px #0006;max-width:340px';
@@ -130,6 +130,8 @@
     }
     // plantillas: solo las que faltan o tienen más de 14 días, y como mucho 25 por vez, con pausa
     const viejas = est.plantillas || {}, ahora = Date.now();
+    // y las de los rivales de la fase siguiente que pide la app (equipos de otros grupos)
+    for (const k of est.pedir || []) { const [team, id] = String(k).split('|'); if (team && id && !equipos.has(team)) equipos.set(team, id) }
     const toca = [...equipos].map(([team, id]) => team + '|' + id).filter(k => { const u = viejas['plantilla:' + k.split('|')[0]]; return !u || ahora - u > DIAS_PLANTILLA * 864e5 });
     const quedan = Math.max(0, toca.length - MAX_PLANTILLAS); toca.splice(MAX_PLANTILLAS);
     let n = 0;

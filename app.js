@@ -87,7 +87,7 @@ async function descargar(){
       for(const row of data)c=mezclar(t,row)||c;
     }
     try{const {data,error}=await sb.from('oficial').select('*');if(!error&&data){S.of=S.of||{};for(const r of data)if((S.of[r.id]?.u||0)<r.u){S.of[r.id]={...r.data,u:r.u};c=true}}}catch(e){}
-    listo=true;
+    listo=true;pedirPlantillas();
     // anything local that the server lacks or has older gets sent
     for(const id in S.equipos)if(S.equipos[id].u)dirty.add('e:'+id);
     for(const id in S.partidos)if(S.partidos[id].u)dirty.add('p:'+id);
@@ -920,12 +920,16 @@ const normEq=n=>String(n||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u
 // best federation team for a short name ("Sant Andreu A" -> "BM SANT ANDREU A"): every word must appear
 function equipoFed(n,todos){const w=normEq(n);if(!w.length)return null;let best=null;
   for(const t of todos){const f=normEq(t.n);if(w.every(x=>f.includes(x))&&(!best||f.length<best.f.length))best={...t,f}}return best}
-function equiposFed(){const r=new Map();for(const [k,v] of Object.entries(S.of||{}))if(k.startsWith('torneo:'))for(const p of v.partidos||[])for(const t of [p.l,p.v])if(t&&t.id&&t.n&&!r.has(t.id))r.set(t.id,{id:t.id,n:String(t.n).trim(),e:t.e,tor:k.slice(7)});return [...r.values()]}
-function torneosEq(){const of=S.of||{};const fed=Object.entries(of).filter(([k,v])=>k.startsWith('torneo:')&&v.equipo===S.eq).map(([k,v])=>({id:k.slice(7),...v}));
-  const todos=equiposFed();
-  const man=MANUAL.filter(t=>t.equipo===S.eq&&!fed.some(f=>ultFecha(f)>=t.partidos[0].fecha)).map(t=>{const e={};const q=n=>e[n]??=(esAmics(n)?{e:'escudo.png'}:equipoFed(n,todos)||{});
-    return {...t,partidos:t.partidos.map(p=>({...p,l:{...p.l,e:q(p.l.n).e},v:{...p.v,e:q(p.v.n).e}}))}});
+function equiposFed(eq){const r=new Map();for(const [k,v] of Object.entries(S.of||{}))if(k.startsWith('torneo:')&&(!eq||v.equipo===eq||v.equipo==='otro-'+eq))for(const p of v.partidos||[])for(const t of [p.l,p.v])if(t&&t.id&&t.n&&!r.has(t.id))r.set(t.id,{id:t.id,n:String(t.n).trim(),e:t.e,tor:k.slice(7)});return [...r.values()]}
+function torneosEq(eq=S.eq){const of=S.of||{};const fed=Object.entries(of).filter(([k,v])=>k.startsWith('torneo:')&&v.equipo===eq).map(([k,v])=>({id:k.slice(7),...v}));
+  const todos=equiposFed(eq);
+  // hand-typed calendars: each team takes the federation id, crest and group of the same club in this category (for its squad and crest)
+  const man=MANUAL.filter(t=>t.equipo===eq&&!fed.some(f=>ultFecha(f)>=t.partidos[0].fecha)).map(t=>{const e={};const q=n=>e[n]??=(esAmics(n)?{...(todos.find(x=>esAmics(x.n))||{}),e:'escudo.png'}:equipoFed(n,todos)||{});
+    const w=x=>({...x,id:q(x.n).id||x.id,e:q(x.n).e,tor:q(x.n).tor});return {...t,partidos:t.partidos.map(p=>({...p,l:w(p.l),v:w(p.v)}))}});
   return [...fed,...man].sort((a,b)=>ultFecha(b).localeCompare(ultFecha(a)))}
+function plantillasPedidas(){const r=new Set();for(const eq in EQ)for(const t of torneosEq(eq))if(t.manual)for(const p of t.partidos)for(const x of [p.l,p.v])if(x.tor&&!String(x.id).startsWith('m-'))r.add(x.id+'|'+x.tor);return [...r].sort()}
+async function pedirPlantillas(){if(!sb||!sesion)return;const teams=plantillasPedidas();if(JSON.stringify(teams)===JSON.stringify(S.of?.['pedir:0']?.teams||[]))return;
+  try{const u=Date.now();const {error}=await sb.from('oficial').upsert({id:'pedir:0',data:{teams},u});if(!error)(S.of??={})['pedir:0']={teams,u}}catch(e){}}
 function torneoEq(){const ts=torneosEq(),f=(S.fase||{})[S.eq];return ts.find(t=>t.id===f)||ts[0]||null}
 const nomTorneo=t=>{const p=(t.partidos||[]).find(p=>p.competicion)||{};return ((p.competicion||'')+' · '+(p.grupo||'')).replace(/^ · | · $/g,'')||'Competición '+t.id};
 function fedNuevos(){let pl=null;for(const t of torneosEq()){if(t.manual)continue;const p=(t.partidos||[]).find(p=>esAmics(p.l?.n)||esAmics(p.v?.n));if(!p)continue;
@@ -954,7 +958,7 @@ function nombresEq(t){const n={};for(const p of t?.partidos||[]){n[p.l.id]=p.l.n
 function plantillaRival(m){if(!m||!m.rteam)return [];const p=(S.of||{})['plantilla:'+m.rteam];return (p?.jugadores||[]).filter(j=>!j.baja).map(j=>({n:j.n,goles:j.goles}))}
 const fechaTxt=f=>{if(!f)return '';const [d,h]=String(f).split(' ');const [y,mo,da]=d.split('-');const dias=['dom','lun','mar','mié','jue','vie','sáb'];const dt=new Date(+y,+mo-1,+da);return dias[dt.getDay()]+' '+da+'/'+mo+(h&&h!=='00:00:00'?' '+h.slice(0,5):'')};
 const BOOKMARK="javascript:(()=>{window.amicsW=window.open('https://marcosfdez77-debug.github.io/amics-la-canonja-stats/importar.html','amicsimp','width=440,height=560');const s=document.createElement('script');s.src='https://marcosfdez77-debug.github.io/amics-la-canonja-stats/importador.js?'+Date.now();document.body.appendChild(s)})()";
-const importadorHTML=()=>`<h3>Traer datos de la federación</h3><p class="note">Se hace desde el ordenador, con Chrome. La primera vez: muestra la barra de marcadores (Ctrl+Mayús+B) y arrastra este botón hasta ella.</p><p><a class="chip" style="display:inline-block;background:var(--or);color:#fff;padding:12px 16px;text-decoration:none" href="${esc(BOOKMARK)}" onclick="return false">Importar Amics</a></p><p class="note">Cada vez que quieras actualizar: abre <a href="https://resultadosbalonmano.isquad.es/maqueta/" target="_blank" rel="noopener">la web de resultados</a> y pulsa el marcador "Importar Amics". Se abre una ventanita que guarda todo. Tienes que haber entrado antes en esta app en ese mismo Chrome. Ya no descarga actas: solo calendario, clasificación y las plantillas que falten.</p><p class="note"><b>Para añadir una competición nueva</b> (otra fase u otro equipo): en la web de la federación abre la clasificación de ese grupo y pulsa el marcador estando en esa página. Desde entonces se actualiza sola con las demás.</p>`;
+const importadorHTML=()=>`<h3>Traer datos de la federación</h3><p class="note">Se hace desde el ordenador, con Chrome. La primera vez: muestra la barra de marcadores (Ctrl+Mayús+B) y arrastra este botón hasta ella.</p><p><a class="chip" style="display:inline-block;background:var(--or);color:#fff;padding:12px 16px;text-decoration:none" href="${esc(BOOKMARK)}" onclick="toast('Este botón no se pulsa aquí: arrástralo a la barra de marcadores de Chrome y púlsalo allí estando en la web de la federación',7000);return false">Importar Amics</a></p><p class="note">Cada vez que quieras actualizar: abre <a href="https://resultadosbalonmano.isquad.es/maqueta/" target="_blank" rel="noopener">la web de resultados</a> y pulsa el marcador "Importar Amics". Se abre una ventanita que guarda todo. Tienes que haber entrado antes en esta app en ese mismo Chrome. Ya no descarga actas: solo calendario, clasificación y las plantillas que falten.</p><p class="note"><b>Para añadir una competición nueva</b> (otra fase u otro equipo): en la web de la federación abre la clasificación de ese grupo y pulsa el marcador estando en esa página. Desde entonces se actualiza sola con las demás.</p>`;
 let ligaTab='clasif',ligaJ=null;
 function renderLiga(){
   const t=torneoEq();
@@ -1047,7 +1051,7 @@ function ver(v){vista=v;$('mini').hidden=true;document.querySelectorAll('.v').fo
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>ver(b.dataset.v));
 $('teamseg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.eq=b.dataset.eq;sel={j:null,rd:null};guardar();render()});
 function render(){escucharEv();renderLive();tick();if(vista==='resumen')renderRes();if(vista==='partidos')renderPar();if(vista==='equipo')renderEq();if(vista==='liga')renderLiga();vidRender()}
-let tt;function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2200)}
+let tt;function toast(t,ms){const el=$('toast');el.textContent=t;el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),ms||2200)}
 render();
 entrar();
 // report as PDF: copy the report into a print-only area and open the print dialog (on iPhone: Share -> Save to Files / WhatsApp)

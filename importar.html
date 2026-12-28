@@ -46,7 +46,7 @@ window.addEventListener('message', async ev => {
 (async () => {
   const { data } = await sb.auth.getSession(); sesion = data.session;
   if (!sesion) $('det').textContent = 'No has entrado en la app en este navegador. Abre la app, entra con tu usuario y repite.';
-  let comps = null; const plantillas = {}, torneos = [];
+  let comps = null, pedir = []; const plantillas = {}, torneos = [];
   if (sesion) try {
     const { data } = await sb.from('oficial').select('id,u').like('id', 'plantilla:%');
     for (const r of data || []) plantillas[r.id] = r.u;
@@ -54,8 +54,10 @@ window.addEventListener('message', async ev => {
     for (const r of tq.data || []) torneos.push(r.id.slice(7));
     const c = await sb.from('oficial').select('data').eq('id', 'comps:0');
     comps = c.data && c.data[0] && c.data[0].data && c.data[0].data.lista || null;
+    const pq = await sb.from('oficial').select('data').eq('id', 'pedir:0');
+    pedir = pq.data && pq.data[0] && pq.data[0].data && pq.data[0].data.teams || [];
   } catch (e) { }
-  if (window.opener) { window.opener.postMessage('amics-listo', '*'); window.opener.postMessage({ tipo: 'amics-estado', comps, plantillas, torneos, sesion: !!sesion }, '*') }
+  if (window.opener) { window.opener.postMessage('amics-listo', '*'); window.opener.postMessage({ tipo: 'amics-estado', comps, plantillas, torneos, pedir, sesion: !!sesion }, '*') }
 })();
 }
 </script></body></html>
