@@ -13,7 +13,7 @@ const R={rgol:{t:'Gol rival',c:'x',tiro:1,gz:1,gk:1},rpar:{t:'Parada nuestra',c:
 const ALL={...A,...R,asi:{t:'Asistencia',c:''},tm:{t:'Tiempo muerto',tm:1},rtm:{t:'Tiempo muerto rival',tm:1}};
 const SANC=new Set(['dos','rdos','roj','rroj']);
 const durP=m=>(+((S.equipos[m?.eq||S.eq]||{}).dur)||30)*60;
-const EQ={juvenil:'Juvenil',senior:'Senior'};
+const EQ={juvenil:'Juvenil',senior:'Senior',cadete:'Cadete',infantil:'Infantil'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -27,7 +27,7 @@ const clone=x=>JSON.parse(JSON.stringify(x));
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
 if(!S||!S.dev)S={dev:'d'+uid(),eq:'juvenil',equipos:{},partidos:{},ev:{},actual:{}};
-for(const k in EQ)S.equipos[k]??={nombre:'Amics La Canonja '+EQ[k],jug:[],u:0};
+for(const k in EQ)S.equipos[k]??={nombre:'Amics La Canonja '+EQ[k],jug:[],u:0,...(k==='cadete'||k==='infantil'?{dur:25}:{})};
 const equipo=()=>S.equipos[S.eq];
 const cur=()=>{const m=S.partidos[S.actual[S.eq]];return m&&!m.borrado&&m.eq===S.eq?m:null};
 const partidosEq=()=>Object.values(S.partidos).filter(p=>p.eq===S.eq&&!p.borrado);
@@ -884,14 +884,16 @@ function renderEq(){
   <label class="lbl" style="display:block">Duración de cada parte (minutos)<input id="edur" type="number" inputmode="numeric" min="5" max="45" value="${esc(eq.dur||30)}"></label>
   <h3>Jugadores (${js.length})</h3><p class="note">Marca "Portero" en los porteros: así salen en las paradas.</p>
   ${js.map(j=>`<div class="prow" data-id="${esc(j.id)}"><input aria-label="Dorsal" inputmode="numeric" data-f="dorsal" value="${esc(j.dorsal)}"><input aria-label="Nombre" data-f="nombre" value="${esc(j.nombre)}"><label><input type="checkbox" data-f="portero" ${j.portero?'checked':''}>Portero</label><button data-rm aria-label="Quitar">✕</button></div>`).join('')}
+  ${fedNuevos().length?`<button id="bfed" class="ac" style="width:100%;margin-top:12px">Añadir ${fedNuevos().length} jugadores de la federación (sin dorsal)</button>`:''}
   <form id="fadd" class="prow" style="margin-top:14px"><input id="ad" placeholder="Dorsal" inputmode="numeric" required><input id="an" placeholder="Nombre" required><label><input type="checkbox" id="ag">Portero</label><button class="pri">Añadir</button></form><h3>Sesión</h3><p class="note">Has entrado como ${esc(sesion?.user?.email||'')}</p><button id="salir">Cerrar sesión</button><p class="note">Versión ${VER}</p><button id="buscaract" class="ora">Buscar actualización de la app</button> <button id="recargar">Actualizar datos del servidor</button><p class="note" id="diag"></p>`;
   $('salir').onclick=salir;
+  if($('bfed'))$('bfed').onclick=()=>{const ns=fedNuevos();for(const n of ns)eq.jug.push({id:uid(),dorsal:'',nombre:n,portero:false});tocaE();renderEq();toast(ns.length+' jugadores añadidos: pon sus dorsales y marca los porteros')};
   $('recargar').onclick=async()=>{$('diag').textContent='Cargando…';let ok=false;
     if(!sb){$('diag').textContent='No se ha cargado la conexión (supabase.js).';return}
     if(!sesion){$('diag').textContent='No hay sesión: cierra sesión y vuelve a entrar.';return}
     try{ok=await Promise.race([descargar(),new Promise(r=>setTimeout(()=>{ultimoError='el servidor no responde (15 s)';r(false)},15000))])}catch(e){ultimoError=String(e&&e.message||e)}
     render();
-    $('diag').textContent=ok?'Datos actualizados. Senior: '+(S.equipos.senior?.jug||[]).length+' jugadores, Juvenil: '+(S.equipos.juvenil?.jug||[]).length+' jugadores.':'No se pudo cargar: '+ultimoError+' · Estado: '+$('st').textContent};
+    $('diag').textContent=ok?'Datos actualizados. '+Object.keys(EQ).map(k=>EQ[k]+': '+(S.equipos[k]?.jug||[]).length).join(', ')+' jugadores.':'No se pudo cargar: '+ultimoError+' · Estado: '+$('st').textContent};
   $('edur').onchange=e=>{const v=Math.round(+e.target.value);if(!(v>=5&&v<=45)){toast('Pon entre 5 y 45 minutos');e.target.value=eq.dur||30;return}eq.dur=v;tocaE();toast('Cada parte dura '+v+' minutos')};
   $('en').onchange=e=>{eq.nombre=e.target.value.trim()||'Amics La Canonja '+EQ[S.eq];tocaE();renderLive()};
   $('fadd').onsubmit=e=>{e.preventDefault();eq.jug.push({id:uid(),dorsal:$('ad').value.trim(),nombre:$('an').value.trim(),portero:$('ag').checked});tocaE();renderEq();$('ad').focus()};
@@ -905,7 +907,13 @@ $('eq').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b
 
 // ---------- official league data (federation) ----------
 const esAmics=n=>/AMICS/i.test(n||'');
-function torneoEq(){const of=S.of||{};return Object.entries(of).filter(([k,v])=>k.startsWith('torneo:')&&v.equipo===S.eq).map(([k,v])=>({id:k.slice(7),...v}))[0]||null}
+const ultFecha=t=>(t.partidos||[]).reduce((a,p)=>String(p.fecha||'')>a?String(p.fecha||''):a,'');
+function torneosEq(){const of=S.of||{};return Object.entries(of).filter(([k,v])=>k.startsWith('torneo:')&&v.equipo===S.eq).map(([k,v])=>({id:k.slice(7),...v})).sort((a,b)=>ultFecha(b).localeCompare(ultFecha(a)))}
+function torneoEq(){const ts=torneosEq(),f=(S.fase||{})[S.eq];return ts.find(t=>t.id===f)||ts[0]||null}
+const nomTorneo=t=>{const p=(t.partidos||[]).find(p=>p.competicion)||{};return ((p.competicion||'')+' · '+(p.grupo||'')).replace(/^ · | · $/g,'')||'Competición '+t.id};
+function fedNuevos(){const t=torneoEq();if(!t)return [];const p=(t.partidos||[]).find(p=>esAmics(p.l?.n)||esAmics(p.v?.n));if(!p)return [];
+  const team=esAmics(p.l.n)?p.l.id:p.v.id;const pl=(S.of||{})['plantilla:'+team];const k=n=>String(n||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim();
+  const ya=new Set(equipo().jug.map(j=>k(j.nombre)));return [...new Set((pl?.jugadores||[]).filter(j=>!j.baja&&j.n).map(j=>String(j.n).replace(/\s+/g,' ').trim()))].filter(n=>!ya.has(k(n)))}
 function clasifEq(t){return t?(S.of||{})['clasif:'+t.id]:null}
 const escudoUrl=e=>{e=String(e||'');if(!/^(https?:)?\/\/([\w-]+\.)*isquad\.es\//.test(e))return '';return e.startsWith('//')?'https:'+e:e};
 const crest=(u,n=22)=>u?`<img class="cr" src="${esc(u)}" alt="" loading="lazy" width="${n}" height="${n}" onerror="this.remove()">`:'';
@@ -916,13 +924,14 @@ function nombresEq(t){const n={};for(const p of t?.partidos||[]){n[p.l.id]=p.l.n
 function plantillaRival(m){if(!m||!m.rteam)return [];const p=(S.of||{})['plantilla:'+m.rteam];return (p?.jugadores||[]).filter(j=>!j.baja).map(j=>({n:j.n,goles:j.goles}))}
 const fechaTxt=f=>{if(!f)return '';const [d,h]=String(f).split(' ');const [y,mo,da]=d.split('-');const dias=['dom','lun','mar','mié','jue','vie','sáb'];const dt=new Date(+y,+mo-1,+da);return dias[dt.getDay()]+' '+da+'/'+mo+(h&&h!=='00:00:00'?' '+h.slice(0,5):'')};
 const BOOKMARK="javascript:(()=>{window.amicsW=window.open('https://marcosfdez77-debug.github.io/amics-la-canonja-stats/importar.html','amicsimp','width=440,height=560');const s=document.createElement('script');s.src='https://marcosfdez77-debug.github.io/amics-la-canonja-stats/importador.js?'+Date.now();document.body.appendChild(s)})()";
-const importadorHTML=()=>`<h3>Traer datos de la federación</h3><p class="note">Se hace desde el ordenador, con Chrome. La primera vez: muestra la barra de marcadores (Ctrl+Mayús+B) y arrastra este botón hasta ella.</p><p><a class="chip" style="display:inline-block;background:var(--or);color:#fff;padding:12px 16px;text-decoration:none" href="${esc(BOOKMARK)}" onclick="return false">Importar Amics</a></p><p class="note">Cada vez que quieras actualizar: abre <a href="https://resultadosbalonmano.isquad.es/maqueta/" target="_blank" rel="noopener">la web de resultados</a> y pulsa el marcador "Importar Amics". Se abre una ventanita que guarda todo. Tienes que haber entrado antes en esta app en ese mismo Chrome.</p>`;
+const importadorHTML=()=>`<h3>Traer datos de la federación</h3><p class="note">Se hace desde el ordenador, con Chrome. La primera vez: muestra la barra de marcadores (Ctrl+Mayús+B) y arrastra este botón hasta ella.</p><p><a class="chip" style="display:inline-block;background:var(--or);color:#fff;padding:12px 16px;text-decoration:none" href="${esc(BOOKMARK)}" onclick="return false">Importar Amics</a></p><p class="note">Cada vez que quieras actualizar: abre <a href="https://resultadosbalonmano.isquad.es/maqueta/" target="_blank" rel="noopener">la web de resultados</a> y pulsa el marcador "Importar Amics". Se abre una ventanita que guarda todo. Tienes que haber entrado antes en esta app en ese mismo Chrome. Ya no descarga actas: solo calendario, clasificación y las plantillas que falten.</p><p class="note"><b>Para añadir una competición nueva</b> (otra fase u otro equipo): en la web de la federación abre la clasificación de ese grupo y pulsa el marcador estando en esa página. Desde entonces se actualiza sola con las demás.</p>`;
 let ligaTab='clasif',ligaJ=null;
 function renderLiga(){
   const t=torneoEq();
   let h=`<h2>Liga · ${EQ[S.eq]}</h2>`;
   if(!t){$('liga').innerHTML=h+`<p class="hint">Todavía no hay datos de la federación.</p>`+importadorHTML()+`<button id="lsync2">Ya lo he importado: recargar</button>`;return}
   const p0=t.partidos.find(p=>p.competicion);
+  {const ts=torneosEq();if(ts.length>1)h+=`<label class="lbl" style="display:block">Fase / grupo<select id="lfase">${ts.map(x=>`<option value="${esc(x.id)}" ${x.id===t.id?'selected':''}>${esc(nomTorneo(x))}</option>`).join('')}</select></label>`}
   h+=`<p class="note">${esc(p0?.competicion||'')} · ${esc(p0?.grupo||'')} · actualizado ${new Date(t.u).toLocaleString('es-ES',{dateStyle:'short',timeStyle:'short'})}</p>
   <div class="seg"><button data-lt="clasif" class="${ligaTab==='clasif'?'on':''}">Clasificación</button><button data-lt="cal" class="${ligaTab==='cal'?'on':''}">Nuestros partidos</button><button data-lt="res" class="${ligaTab==='res'?'on':''}">Jornadas</button></div>`;
   const nom=nombresEq(t),esc_=escudosEq(t);
@@ -938,7 +947,7 @@ function renderLiga(){
   h+=importadorHTML()+`<button id="lsync2">Recargar datos</button>`;
   $('liga').innerHTML=h;
 }
-$('liga').addEventListener('change',e=>{if(e.target.id==='ljor'){ligaJ=+e.target.value;renderLiga()}});
+$('liga').addEventListener('change',e=>{if(e.target.id==='ljor'){ligaJ=+e.target.value;renderLiga()}if(e.target.id==='lfase'){(S.fase??={})[S.eq]=e.target.value;ligaJ=null;guardar();renderLiga()}});
 $('liga').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.lt){ligaTab=b.dataset.lt;renderLiga();return}
   if(b.id==='lsync2'){await descargar();renderLiga();toast('Datos recargados');return}

@@ -17,7 +17,7 @@ window.addEventListener('message', async ev => {
   hecho = true;
   if (!sesion) { fin('Primero entra en la app con tu usuario (en esta misma ventana del navegador) y vuelve a pulsar el marcador.'); hecho = false; return }
   const unicas = new Map(); for (const f of (ev.data.filas || [])) if (f && f.id) unicas.set(f.id, f);
-  const filas = [...unicas.values()].filter(f => f && typeof f.id === 'string' && /^(torneo|clasif|plantilla|dorsales|leidas):\d+$/.test(f.id) && f.data && typeof f.data === 'object');
+  const filas = [...unicas.values()].filter(f => f && typeof f.id === 'string' && /^(torneo|clasif|plantilla|dorsales|leidas|comps):\d+$/.test(f.id) && f.data && typeof f.data === 'object');
   const u = Date.now();
   // las actas leídas antes no se vuelven a leer: se juntan los dorsales nuevos con los que ya había
   try {
@@ -37,25 +37,23 @@ window.addEventListener('message', async ev => {
       const { error } = await sb.from('oficial').upsert(filas.slice(i, i + 20).map(f => ({ id: f.id, data: f.data, u })));
       if (error) throw error;
     }
-    const nt = filas.filter(f => f.id.startsWith('torneo:')).length, np = filas.filter(f => f.id.startsWith('plantilla:')).length, nd = filas.filter(f => f.id.startsWith('dorsales:')).length;
+    const nt = filas.filter(f => f.id.startsWith('torneo:')).length, np = filas.filter(f => f.id.startsWith('plantilla:')).length;
     const q = +ev.data.quedan || 0;
-    fin('Importado: ' + nt + ' competiciones, ' + np + ' plantillas y actas de ' + nd + ' equipos.' + (q ? ' Quedan ' + q + ' actas: pulsa el marcador otra vez dentro de un rato.' : ' Ya puedes cerrar esta ventana.'));
+    fin((ev.data.nota || '') + (ev.data.nuevo ? 'Añadido ' + ev.data.nuevo + '. ' : '') + 'Actualizadas ' + nt + ' competiciones y ' + np + ' plantillas.' + (q ? ' Quedan ' + q + ' plantillas: pulsa el marcador otra vez otro día.' : ' Ya puedes cerrar esta ventana.'));
     if (!q) setTimeout(() => window.close(), 8000);
   } catch (e) { hecho = false; fin('Error al guardar: ' + (e.message || e)) }
 });
 (async () => {
   const { data } = await sb.auth.getSession(); sesion = data.session;
   if (!sesion) $('det').textContent = 'No has entrado en la app en este navegador. Abre la app, entra con tu usuario y repite.';
-  let leidas = [];
-  let ultima = '';
+  let comps = null; const plantillas = {};
   if (sesion) try {
-    const { data } = await sb.from('oficial').select('id,data').or('id.eq.leidas:0,id.like.dorsales:%');
-    for (const r of data || []) {
-      if (r.id === 'leidas:0') leidas = r.data?.ids || [];
-      else for (const j of r.data?.jug || []) if (String(j.f || '') > ultima) ultima = String(j.f || '');
-    }
+    const { data } = await sb.from('oficial').select('id,u').like('id', 'plantilla:%');
+    for (const r of data || []) plantillas[r.id] = r.u;
+    const c = await sb.from('oficial').select('data').eq('id', 'comps:0');
+    comps = c.data && c.data[0] && c.data[0].data && c.data[0].data.lista || null;
   } catch (e) { }
-  if (window.opener) { window.opener.postMessage('amics-listo', '*'); window.opener.postMessage({ tipo: 'amics-estado', leidas, ultima, sesion: !!sesion }, '*') }
+  if (window.opener) { window.opener.postMessage('amics-listo', '*'); window.opener.postMessage({ tipo: 'amics-estado', comps, plantillas, sesion: !!sesion }, '*') }
 })();
 }
 </script></body></html>
