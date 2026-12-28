@@ -27,7 +27,8 @@ const clone=x=>JSON.parse(JSON.stringify(x));
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
 if(!S||!S.dev)S={dev:'d'+uid(),eq:'juvenil',equipos:{},partidos:{},ev:{},actual:{}};
-for(const k in EQ)S.equipos[k]??={nombre:'Amics La Canonja '+EQ[k],jug:[],u:0,...(k==='cadete'||k==='infantil'?{dur:25}:{})};
+for(const k in EQ)S.equipos[k]??={nombre:'Amics La Canonja '+EQ[k],jug:[],u:0,...(k==='infantil'?{dur:25}:{})};
+if(S.equipos.cadete.dur===25&&!S.equipos.cadete.u)delete S.equipos.cadete.dur; // v42 put 25 by mistake: cadete plays 2x30
 const equipo=()=>S.equipos[S.eq];
 const cur=()=>{const m=S.partidos[S.actual[S.eq]];return m&&!m.borrado&&m.eq===S.eq?m:null};
 const partidosEq=()=>Object.values(S.partidos).filter(p=>p.eq===S.eq&&!p.borrado);
